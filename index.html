@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Image Stitcher</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="header">
+    <h1>Image Stitcher</h1>
+    <p>简单、快速的图片拼接工具</p>
+  </header>
+
+  <main class="container">
+    <section class="panel">
+      <div class="section-heading">
+        <h2>图片</h2>
+        <span id="image-count">0 张图片</span>
+      </div>
+
+      <input
+        id="file-input"
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+      >
+
+      <button id="upload-button" class="primary-button">
+        + 添加图片
+      </button>
+
+      <dialog id="picker-dialog" class="picker-dialog">
+        <div class="picker-header">
+          <div>
+            <h2>选择图片</h2>
+            <p id="picker-count">已选择 0 张</p>
+          </div>
+          <button id="picker-close" class="icon-button">✕</button>
+        </div>
+
+        <div class="picker-toolbar">
+          <button id="select-all">全选</button>
+          <button id="picker-clear">清空选择</button>
+          <span>点击图片选择，Ctrl / Shift 多选</span>
+        </div>
+
+        <div id="picker-grid" class="picker-grid"></div>
+
+        <div class="picker-footer">
+          <button id="picker-cancel">取消</button>
+          <button id="picker-confirm" class="primary-button">
+            确认选择
+          </button>
+        </div>
+      </dialog>
+
+      <div id="image-list" class="image-list">
+        <p class="empty-message">还没有图片，先添加几张吧。</p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-heading">
+        <h2>布局</h2>
+      </div>
+
+      <div class="layout-options">
+        <button class="layout-button active" data-mode="horizontal">
+          横向拼接
+        </button>
+        <button class="layout-button" data-mode="vertical">
+          纵向拼接
+        </button>
+      </div>
+    </section>
+
+    <section class="panel preview-panel">
+      <div class="section-heading">
+        <h2>预览</h2>
+        <span id="preview-size">等待图片</span>
+      </div>
+
+      <div class="canvas-container">
+        <canvas id="preview-canvas"></canvas>
+        <p id="canvas-empty" class="empty-message">
+          添加图片后，这里会显示拼接结果。
+        </p>
+      </div>
+
+      <button id="export-button" class="primary-button export-button" disabled>
+        导出 PNG
+      </button>
+    </section>
+  </main>
+
+  <footer>
+    图片在本地浏览器处理，不会上传到服务器。
+  </footer>
+
+  <script type="module" src="/js/script.js"></script>
+</body>
+</html>
