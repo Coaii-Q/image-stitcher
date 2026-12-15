@@ -6,7 +6,7 @@
   <title>Image Stitcher</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
-<body>
+<body data-mode="horizontal">
   <header class="header">
     <h1>Image Stitcher</h1>
     <p>简单、快速的图片拼接工具</p>
@@ -37,20 +37,20 @@
             <h2>选择图片</h2>
             <p id="picker-count">已选择 0 张</p>
           </div>
-          <button id="picker-close" class="icon-button">✕</button>
+          <button id="picker-close" class="icon-button" type="button">✕</button>
         </div>
 
         <div class="picker-toolbar">
-          <button id="select-all">全选</button>
-          <button id="picker-clear">清空选择</button>
+          <button id="select-all" type="button">全选</button>
+          <button id="picker-clear" type="button">清空选择</button>
           <span>点击图片选择，Ctrl / Shift 多选</span>
         </div>
 
         <div id="picker-grid" class="picker-grid"></div>
 
         <div class="picker-footer">
-          <button id="picker-cancel">取消</button>
-          <button id="picker-confirm" class="primary-button">
+          <button id="picker-cancel" type="button">取消</button>
+          <button id="picker-confirm" class="primary-button" type="button">
             确认选择
           </button>
         </div>
@@ -67,12 +67,73 @@
       </div>
 
       <div class="layout-options">
-        <button class="layout-button active" data-mode="horizontal">
+        <button class="layout-button active" data-mode="horizontal" type="button">
           横向拼接
         </button>
-        <button class="layout-button" data-mode="vertical">
+        <button class="layout-button" data-mode="vertical" type="button">
           纵向拼接
         </button>
+        <button class="layout-button" data-mode="grid" type="button">
+          网格拼接
+        </button>
+      </div>
+
+      <div class="settings-grid">
+        <label class="setting">
+          <span>间距</span>
+          <input id="gap-range" type="range" min="0" max="80" value="0">
+          <output id="gap-value">0 px</output>
+        </label>
+
+        <label class="setting base-only">
+          <span>基准边长</span>
+          <input id="base-size" type="number" min="100" max="4000" step="10" value="800">
+          <output>px</output>
+        </label>
+
+        <label class="setting grid-only">
+          <span>网格列数</span>
+          <input id="grid-columns" type="number" min="1" max="10" value="3">
+          <output>列</output>
+        </label>
+
+        <label class="setting grid-only">
+          <span>格子尺寸</span>
+          <input id="cell-size" type="number" min="80" max="2000" step="10" value="400">
+          <output>px</output>
+        </label>
+
+        <label class="setting">
+          <span>比例</span>
+          <select id="ratio-select">
+            <option value="original">原比例</option>
+            <option value="1:1">1:1</option>
+            <option value="4:3">4:3</option>
+            <option value="3:4">3:4</option>
+            <option value="16:9">16:9</option>
+            <option value="9:16">9:16</option>
+          </select>
+        </label>
+
+        <label class="setting">
+          <span>适配方式</span>
+          <select id="fit-select">
+            <option value="contain">适应（完整显示）</option>
+            <option value="stretch">拉伸</option>
+            <option value="cover">填充（裁剪）</option>
+          </select>
+        </label>
+
+        <label class="setting">
+          <span>背景色</span>
+          <input id="bg-color" type="color" value="#ffffff">
+        </label>
+
+        <label class="setting">
+          <span>背景透明度</span>
+          <input id="bg-alpha" type="range" min="0" max="100" value="0">
+          <output id="bg-alpha-value">0%</output>
+        </label>
       </div>
     </section>
 
@@ -89,7 +150,7 @@
         </p>
       </div>
 
-      <button id="export-button" class="primary-button export-button" disabled>
+      <button id="export-button" class="primary-button export-button" disabled type="button">
         导出 PNG
       </button>
     </section>
