@@ -399,21 +399,33 @@ bgAlphaRange.addEventListener("input", () => {
 
 imageList.addEventListener("click", (event) => {
   const button = event.target.closest("button");
-  if (!button) return;
 
-  const item = button.closest(".image-item");
+  if (button) {
+    const item = button.closest(".image-item");
+    if (!item) return;
+
+    const index = images.findIndex(
+      (image) => image.id === Number(item.dataset.id)
+    );
+
+    if (index === -1) return;
+
+    if (button.dataset.action === "delete") {
+      URL.revokeObjectURL(images[index].url);
+      images.splice(index, 1);
+      render();
+    }
+    return;
+  }
+
+  const item = event.target.closest(".image-item");
   if (!item) return;
 
-  const index = images.findIndex(
-    (image) => image.id === Number(item.dataset.id)
-  );
+  const id = Number(item.dataset.id);
+  const image = images.find((img) => img.id === id);
 
-  if (index === -1) return;
-
-  if (button.dataset.action === "delete") {
-    URL.revokeObjectURL(images[index].url);
-    images.splice(index, 1);
-    render();
+  if (image) {
+    openLightbox(image.url, image.file.name, false);
   }
 });
 
@@ -689,6 +701,21 @@ function drawCanvas() {
     canvasEmpty.style.display = "block";
     previewSize.textContent = "等待图片";
     exportButton.disabled = true;
+
+    const arrows = document.querySelector("#crop-arrows");
+    const hintText = document.querySelector("#crop-hint-text");
+
+    if (arrows) {
+      arrows.querySelectorAll(".crop-arrow").forEach((el) => {
+        el.classList.remove("visible");
+      });
+      arrows.classList.remove("with-text");
+    }
+
+    if (hintText) {
+      hintText.hidden = true;
+    }
+
     return;
   }
 
@@ -729,6 +756,7 @@ function drawCanvas() {
   previewSize.textContent = `${canvas.width} × ${canvas.height} px${scaledNote}`;
 
   exportButton.disabled = isExporting;
+  updatePreviewDisplay();
 }
 
 
@@ -863,8 +891,303 @@ applyTheme();
 
 
 // ==============================
-// 15. 初始化
+// 15. 预览显示尺寸（极端比例最小 1/2）
 // ==============================
+
+const canvasContainer = canvas.parentElement;
+
+function updatePreviewDisplay() {
+  if (images.length === 0 || canvas.width === 0 || canvas.height === 0) return;
+
+  const style = getComputedStyle(canvasContainer);
+  const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+  const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+  const availW = canvasContainer.clientWidth - padX;
+  const availH = canvasContainer.clientHeight - padY;
+
+  if (availW <= 0 || availH <= 0) return;
+
+  const containScale = Math.min(availW / canvas.width, availH / canvas.height);
+  let displayScale = containScale;
+
+  const w = canvas.width * containScale;
+  const h = canvas.height * containScale;
+
+  if (w < availW / 4) {
+    displayScale = availW / 4 / canvas.width;
+  } else if (h < availH / 4) {
+    displayScale = availH / 4 / canvas.height;
+  }
+
+  const finalW = canvas.width * displayScale;
+  const finalH = canvas.height * displayScale;
+
+  canvas.style.width = `${finalW}px`;
+  canvas.style.height = `${finalH}px`;
+
+  // 裁剪指示：只有显示尺寸超出容器时才出现
+  const cropX = finalW > availW + 1;
+  const cropY = finalH > availH + 1;
+
+  const arrows = document.querySelector("#crop-arrows");
+  const hintText = document.querySelector("#crop-hint-text");
+
+  if (!arrows || !hintText) return;
+
+  arrows.querySelector(".crop-arrow-up").classList.toggle("visible", cropY);
+  arrows.querySelector(".crop-arrow-down").classList.toggle("visible", cropY);
+  arrows.querySelector(".crop-arrow-left").classList.toggle("visible", cropX);
+  arrows.querySelector(".crop-arrow-right").classList.toggle("visible", cropX);
+
+  const hasCrop = cropX || cropY;
+
+  hintText.hidden = !hasCrop;
+  arrows.classList.toggle("with-text", hasCrop);
+}
+
+if (typeof ResizeObserver !== "undefined") {
+  const previewObserver = new ResizeObserver(() => {
+    if (images.length > 0) updatePreviewDisplay();
+  });
+  previewObserver.observe(canvasContainer);
+} else {
+  window.addEventListener("resize", () => {
+    if (images.length > 0) updatePreviewDisplay();
+  });
+}
+
+
+// ==============================
+// 16. 灯箱（主预览 / 单张缩略图）
+// ==============================
+
+const lightbox = document.querySelector("#lightbox");
+const lightboxStage = document.querySelector("#lightbox-stage");
+const lightboxImg = document.querySelector("#lightbox-img");
+const lightboxTitle = document.querySelector("#lightbox-title");
+const lightboxFit = document.querySelector("#lightbox-fit");
+const lightboxActual = document.querySelector("#lightbox-actual");
+const lightboxClose = document.querySelector("#lightbox-close");
+
+const lightboxState = {
+  scale: 1,
+  x: 0,
+  y: 0,
+  tempUrl: null,
+  pointers: new Map(),
+  lastDistance: 0,
+  dragging: false,
+  lastX: 0,
+  lastY: 0,
+};
+
+function applyLightboxTransform() {
+  lightboxImg.style.transform = `translate(${lightboxState.x}px, ${lightboxState.y}px) scale(${lightboxState.scale})`;
+}
+
+function resetLightboxView(fit) {
+  const imgW = lightboxImg.naturalWidth;
+  const imgH = lightboxImg.naturalHeight;
+  if (!imgW || !imgH) return;
+
+  const stageW = lightboxStage.clientWidth;
+  const stageH = lightboxStage.clientHeight;
+
+  if (fit) {
+    lightboxState.scale = Math.min(stageW / imgW, stageH / imgH);
+  } else {
+    lightboxState.scale = 1;
+  }
+
+  lightboxState.x = 0;
+  lightboxState.y = 0;
+  applyLightboxTransform();
+}
+
+function getPointerDistance() {
+  const points = Array.from(lightboxState.pointers.values());
+  if (points.length < 2) return 0;
+  return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+}
+
+function getPointerCenter() {
+  const points = Array.from(lightboxState.pointers.values());
+  if (points.length < 2) return { x: 0, y: 0 };
+  return {
+    x: (points[0].x + points[1].x) / 2,
+    y: (points[0].y + points[1].y) / 2,
+  };
+}
+
+function openLightbox(src, title, isTemp) {
+  if (lightboxState.tempUrl) {
+    URL.revokeObjectURL(lightboxState.tempUrl);
+    lightboxState.tempUrl = null;
+  }
+
+  lightboxTitle.textContent = title || "预览";
+  lightboxImg.src = src;
+
+  if (isTemp) {
+    lightboxState.tempUrl = src;
+  }
+
+  lightboxState.pointers.clear();
+  lightboxState.dragging = false;
+
+  lightbox.showModal();
+
+  const doReset = () => {
+    if (lightboxImg.naturalWidth) {
+      resetLightboxView(true);
+    }
+  };
+
+  if (lightboxImg.complete && lightboxImg.naturalWidth) {
+    requestAnimationFrame(doReset);
+  } else {
+    lightboxImg.onload = () => requestAnimationFrame(doReset);
+  }
+}
+
+function closeLightbox() {
+  if (lightbox.open) {
+    lightbox.close();
+  }
+
+  lightboxState.pointers.clear();
+  lightboxState.dragging = false;
+  lightboxState.scale = 1;
+  lightboxState.x = 0;
+  lightboxState.y = 0;
+  lightboxImg.style.transform = "";
+
+  if (lightboxState.tempUrl) {
+    URL.revokeObjectURL(lightboxState.tempUrl);
+    lightboxState.tempUrl = null;
+  }
+
+  lightboxImg.removeAttribute("src");
+}
+
+lightboxClose.addEventListener("click", closeLightbox);
+lightboxFit.addEventListener("click", () => resetLightboxView(true));
+lightboxActual.addEventListener("click", () => resetLightboxView(false));
+
+lightbox.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  closeLightbox();
+});
+
+lightbox.addEventListener("click", (event) => {
+  if (event.target === lightbox) {
+    closeLightbox();
+  }
+});
+
+lightboxStage.addEventListener("wheel", (event) => {
+  event.preventDefault();
+
+  const rect = lightboxStage.getBoundingClientRect();
+  const mouseX = event.clientX - rect.left - rect.width / 2;
+  const mouseY = event.clientY - rect.top - rect.height / 2;
+
+  const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+  const newScale = Math.min(10, Math.max(0.1, lightboxState.scale * factor));
+  const ratio = newScale / lightboxState.scale;
+
+  lightboxState.x = mouseX - (mouseX - lightboxState.x) * ratio;
+  lightboxState.y = mouseY - (mouseY - lightboxState.y) * ratio;
+  lightboxState.scale = newScale;
+
+  applyLightboxTransform();
+}, { passive: false });
+
+lightboxStage.addEventListener("pointerdown", (event) => {
+  if (event.pointerType === "mouse" && event.button !== 0) return;
+
+  lightboxStage.setPointerCapture(event.pointerId);
+  lightboxState.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+  if (lightboxState.pointers.size === 1) {
+    lightboxState.dragging = true;
+    lightboxState.lastX = event.clientX;
+    lightboxState.lastY = event.clientY;
+  } else if (lightboxState.pointers.size === 2) {
+    lightboxState.dragging = false;
+    lightboxState.lastDistance = getPointerDistance();
+  }
+});
+
+lightboxStage.addEventListener("pointermove", (event) => {
+  if (!lightboxState.pointers.has(event.pointerId)) return;
+
+  lightboxState.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+  if (lightboxState.pointers.size === 1 && lightboxState.dragging) {
+    const dx = event.clientX - lightboxState.lastX;
+    const dy = event.clientY - lightboxState.lastY;
+
+    lightboxState.x += dx;
+    lightboxState.y += dy;
+    lightboxState.lastX = event.clientX;
+    lightboxState.lastY = event.clientY;
+
+    applyLightboxTransform();
+  } else if (lightboxState.pointers.size === 2) {
+    const distance = getPointerDistance();
+
+    if (lightboxState.lastDistance > 0) {
+      const ratio = distance / lightboxState.lastDistance;
+      const newScale = Math.min(10, Math.max(0.1, lightboxState.scale * ratio));
+      const actualRatio = newScale / lightboxState.scale;
+
+      const center = getPointerCenter();
+      const rect = lightboxStage.getBoundingClientRect();
+      const cx = center.x - rect.left - rect.width / 2;
+      const cy = center.y - rect.top - rect.height / 2;
+
+      lightboxState.x = cx - (cx - lightboxState.x) * actualRatio;
+      lightboxState.y = cy - (cy - lightboxState.y) * actualRatio;
+      lightboxState.scale = newScale;
+
+      applyLightboxTransform();
+    }
+
+    lightboxState.lastDistance = distance;
+  }
+});
+
+function endLightboxPointer(event) {
+  lightboxState.pointers.delete(event.pointerId);
+
+  if (lightboxState.pointers.size === 0) {
+    lightboxState.dragging = false;
+  } else if (lightboxState.pointers.size === 1) {
+    const remaining = Array.from(lightboxState.pointers.values())[0];
+    lightboxState.lastX = remaining.x;
+    lightboxState.lastY = remaining.y;
+    lightboxState.dragging = true;
+  }
+}
+
+lightboxStage.addEventListener("pointerup", endLightboxPointer);
+lightboxStage.addEventListener("pointercancel", endLightboxPointer);
+
+lightboxStage.addEventListener("dblclick", () => {
+  resetLightboxView(true);
+});
+
+canvas.addEventListener("click", () => {
+  if (images.length === 0) return;
+
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    openLightbox(url, "拼接结果预览", true);
+  }, "image/png");
+});
+
 
 syncSettingsUI();
 render();

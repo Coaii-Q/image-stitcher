@@ -56,6 +56,13 @@
         <p id="canvas-empty" class="empty-message">
           添加图片后，这里会显示拼接结果。
         </p>
+        <div id="crop-arrows" class="crop-arrows" aria-hidden="true">
+          <span class="crop-arrow crop-arrow-up">↑</span>
+          <span class="crop-arrow crop-arrow-down">↓</span>
+          <span class="crop-arrow crop-arrow-left">←</span>
+          <span class="crop-arrow crop-arrow-right">→</span>
+        </div>
+        <p id="crop-hint-text" class="crop-hint-text" hidden>点击查看完整预览图</p>
       </div>
     </section>
 
@@ -160,6 +167,20 @@
       <button id="picker-confirm" class="primary-button" type="button">
         确认选择
       </button>
+    </div>
+  </dialog>
+  
+  <dialog id="lightbox" class="lightbox">
+    <div class="lightbox-toolbar">
+      <span id="lightbox-title">预览</span>
+      <div class="lightbox-actions">
+        <button id="lightbox-fit" type="button">适应窗口</button>
+        <button id="lightbox-actual" type="button">原始尺寸</button>
+        <button id="lightbox-close" type="button">✕</button>
+      </div>
+    </div>
+    <div id="lightbox-stage" class="lightbox-stage">
+      <img id="lightbox-img" alt="">
     </div>
   </dialog>
 

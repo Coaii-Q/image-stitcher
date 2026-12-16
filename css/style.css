@@ -327,6 +327,7 @@ button:disabled {
   justify-content: center;
   align-items: center;
   overflow: hidden;
+  position: relative;
   border: 1px dashed var(--border-strong);
   border-radius: 9px;
   padding: 12px;
@@ -342,10 +343,9 @@ button:disabled {
 
 #preview-canvas {
   display: none;
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
-  height: auto;
+  max-width: none;
+  max-height: none;
+  cursor: zoom-in;
 }
 
 .empty-message {
@@ -675,4 +675,165 @@ footer {
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
   }
+}
+
+/* 灯箱 */
+
+.lightbox {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #111;
+  color: #fff;
+  overflow: hidden;
+}
+
+.lightbox[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.lightbox::backdrop {
+  background: #000c;
+}
+
+.lightbox-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  background: #1a1a1a;
+  gap: 12px;
+}
+
+#lightbox-title {
+  font-size: 14px;
+  color: #ddd;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.lightbox-actions {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.lightbox-actions button {
+  background: #333;
+  color: #eee;
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+.lightbox-actions button:hover {
+  background: #444;
+}
+
+.lightbox-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.lightbox-stage:active {
+  cursor: grabbing;
+}
+
+#lightbox-img {
+  max-width: none;
+  max-height: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  transform-origin: center center;
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* 预览裁剪指示 */
+
+.crop-arrows {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.crop-arrow {
+  position: absolute;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.42);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 15px;
+  font-weight: bold;
+  line-height: 1;
+}
+
+.crop-arrow.visible {
+  display: flex;
+}
+
+.crop-arrow-up {
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.crop-arrow-down {
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.crop-arrows.with-text .crop-arrow-down {
+  bottom: 44px;
+}
+
+.crop-arrow-left {
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.crop-arrow-right {
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.crop-hint-text {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.42);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.crop-hint-text[hidden] {
+  display: none;
 }
