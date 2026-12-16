@@ -84,7 +84,6 @@ fileInput.addEventListener("change", async (event) => {
 
   if (files.length === 0) return;
 
-  // 清空上一次的临时选择
   candidates = [];
   selectionOrder = [];
   lastClickedIndex = null;
@@ -94,7 +93,6 @@ fileInput.addEventListener("change", async (event) => {
   uploadButton.textContent = "读取中…";
 
   try {
-    // 并行读取图片，保持原始文件顺序
     const results = await Promise.all(
       files.map(async (file) => {
         if (!file.type.startsWith("image/")) {
@@ -117,8 +115,6 @@ fileInput.addEventListener("change", async (event) => {
     );
 
     candidates = results.filter(Boolean);
-
-    // 默认全部选中
     selectionOrder = candidates.map((_, index) => index);
 
     if (candidates.length === 0) return;
@@ -186,7 +182,6 @@ pickerGrid.addEventListener("click", (event) => {
 
   const index = Number(item.dataset.index);
 
-  // Shift + 点击：连续选择一段图片
   if (event.shiftKey && lastClickedIndex !== null) {
     const start = Math.min(lastClickedIndex, index);
     const end = Math.max(lastClickedIndex, index);
@@ -197,7 +192,6 @@ pickerGrid.addEventListener("click", (event) => {
       }
     }
   } else {
-    // 普通点击：切换单张图片的选择状态
     const position = selectionOrder.indexOf(index);
 
     if (position === -1) {
@@ -250,7 +244,6 @@ function closePicker() {
 pickerClose.addEventListener("click", closePicker);
 pickerCancel.addEventListener("click", closePicker);
 
-// 按 Escape 也会取消
 pickerDialog.addEventListener("cancel", (event) => {
   event.preventDefault();
   closePicker();
@@ -264,7 +257,6 @@ pickerDialog.addEventListener("cancel", (event) => {
 pickerConfirm.addEventListener("click", () => {
   const selectedCandidates = new Set(selectionOrder);
 
-  // 按照选择顺序导入
   selectionOrder.forEach((index) => {
     const candidate = candidates[index];
 
@@ -276,7 +268,6 @@ pickerConfirm.addEventListener("click", () => {
     });
   });
 
-  // 未选中的图片释放内存
   candidates.forEach((candidate, index) => {
     if (!selectedCandidates.has(index)) {
       URL.revokeObjectURL(candidate.url);
@@ -299,7 +290,6 @@ pickerConfirm.addEventListener("click", () => {
 layoutButtons.forEach((button) => {
   button.addEventListener("click", () => {
     mode = button.dataset.mode;
-
     document.body.dataset.mode = mode;
 
     layoutButtons.forEach((item) => {
@@ -329,7 +319,7 @@ function syncSettingsUI() {
   fitSelect.value = options.fit;
 
   bgColorInput.value = options.bgColor;
-  bgAlphaRange.value = Math.round(options.bgAlpha * 100);
+  bgAlphaRange.value = Math.round((1 - options.bgAlpha) * 100);
   bgAlphaValue.textContent = `${bgAlphaRange.value}%`;
 }
 
@@ -404,7 +394,7 @@ bgAlphaRange.addEventListener("input", () => {
 
 
 // ==============================
-// 10. 图片列表：排序、删除、拖拽
+// 10. 图片条：删除、拖拽排序
 // ==============================
 
 imageList.addEventListener("click", (event) => {
@@ -420,25 +410,11 @@ imageList.addEventListener("click", (event) => {
 
   if (index === -1) return;
 
-  if (button.dataset.action === "up" && index > 0) {
-    [images[index - 1], images[index]] =
-      [images[index], images[index - 1]];
-  }
-
-  if (
-    button.dataset.action === "down" &&
-    index < images.length - 1
-  ) {
-    [images[index + 1], images[index]] =
-      [images[index], images[index + 1]];
-  }
-
   if (button.dataset.action === "delete") {
     URL.revokeObjectURL(images[index].url);
     images.splice(index, 1);
+    render();
   }
-
-  render();
 });
 
 imageList.addEventListener("dragstart", (event) => {
@@ -505,8 +481,11 @@ imageList.addEventListener("drop", (event) => {
   const fromIndex = images.findIndex((image) => image.id === dragId);
   if (fromIndex === -1) return;
 
+  const isRow = getComputedStyle(imageList).flexDirection === "row";
   const rect = target.getBoundingClientRect();
-  const insertAfter = event.clientY > rect.top + rect.height / 2;
+  const insertAfter = isRow
+    ? event.clientX > rect.left + rect.width / 2
+    : event.clientY > rect.top + rect.height / 2;
 
   const [moved] = images.splice(fromIndex, 1);
 
@@ -532,11 +511,10 @@ function render() {
 
 function renderList() {
   imageList.innerHTML = "";
-  imageCount.textContent = `${images.length} 张图片`;
+  imageCount.textContent = `${images.length} 张`;
 
   if (images.length === 0) {
-    imageList.innerHTML =
-      '<p class="empty-message">还没有图片，先添加几张吧。</p>';
+    imageList.innerHTML = '<p class="empty-message">还没有图片</p>';
     return;
   }
 
@@ -545,6 +523,7 @@ function renderList() {
     item.className = "image-item";
     item.dataset.id = image.id;
     item.draggable = true;
+    item.title = image.file.name;
 
     const indexBadge = document.createElement("span");
     indexBadge.className = "image-index";
@@ -552,22 +531,16 @@ function renderList() {
 
     const thumbnail = document.createElement("img");
     thumbnail.src = image.url;
-    thumbnail.alt = "";
+    thumbnail.alt = image.file.name;
 
-    const name = document.createElement("span");
-    name.className = "image-name";
-    name.textContent = image.file.name;
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "thumb-delete";
+    deleteButton.dataset.action = "delete";
+    deleteButton.title = "删除";
+    deleteButton.textContent = "✕";
 
-    const actions = document.createElement("div");
-    actions.className = "image-actions";
-
-    actions.innerHTML = `
-      <button data-action="up" type="button" ${index === 0 ? "disabled" : ""}>↑</button>
-      <button data-action="down" type="button" ${index === images.length - 1 ? "disabled" : ""}>↓</button>
-      <button data-action="delete" class="delete-button" type="button">删除</button>
-    `;
-
-    item.append(indexBadge, thumbnail, name, actions);
+    item.append(indexBadge, thumbnail, deleteButton);
     imageList.appendChild(item);
   });
 }
@@ -647,7 +620,6 @@ function computeLayout() {
     width = maxWidth;
     height = Math.max(0, y - gap);
   } else {
-    // 网格
     const cols = Math.min(options.gridColumns, images.length);
     const cellW = options.cellSize;
     const cellH = ratio ? cellW / ratio : cellW;
@@ -700,7 +672,6 @@ function drawImageFit(img, x, y, w, h, fit) {
     return;
   }
 
-  // contain：完整显示，居中留白
   const scale = Math.min(w / img.width, h / img.height);
   const dw = img.width * scale;
   const dh = img.height * scale;
@@ -723,7 +694,6 @@ function drawCanvas() {
 
   const layout = computeLayout();
 
-  // 防止超过浏览器 Canvas 上限
   let scale = 1;
   const maxSide = Math.max(layout.width, layout.height);
 
@@ -822,7 +792,78 @@ exportButton.addEventListener("click", () => {
 
 
 // ==============================
-// 14. 初始化
+// 14. 主题（跟随系统 / 浅色 / 深色）
+// ==============================
+
+const themeToggle = document.querySelector("#theme-toggle");
+const themeMedia = window.matchMedia("(prefers-color-scheme: dark)");
+
+const THEME_KEY = "image-stitcher-theme";
+const THEME_MODES = ["auto", "light", "dark"];
+const THEME_ICONS = {
+  auto: "🖥️",
+  light: "☀️",
+  dark: "🌙",
+};
+const THEME_NAMES = {
+  auto: "跟随系统",
+  light: "浅色",
+  dark: "深色",
+};
+
+function readStoredTheme() {
+  try {
+    const value = localStorage.getItem(THEME_KEY);
+    return THEME_MODES.includes(value) ? value : "auto";
+  } catch {
+    return "auto";
+  }
+}
+
+function saveTheme(value) {
+  try {
+    localStorage.setItem(THEME_KEY, value);
+  } catch {
+    // 隐私模式等情况下忽略
+  }
+}
+
+let themeMode = readStoredTheme();
+
+function applyTheme() {
+  const effective =
+    themeMode === "auto"
+      ? themeMedia.matches
+        ? "dark"
+        : "light"
+      : themeMode;
+
+  document.documentElement.dataset.theme = effective;
+
+  themeToggle.textContent = THEME_ICONS[themeMode];
+  themeToggle.title = `主题：${THEME_NAMES[themeMode]}${
+    themeMode === "auto"
+      ? `（当前${effective === "dark" ? "深色" : "浅色"}）`
+      : ""
+  }`;
+}
+
+themeToggle.addEventListener("click", () => {
+  const index = THEME_MODES.indexOf(themeMode);
+  themeMode = THEME_MODES[(index + 1) % THEME_MODES.length];
+  saveTheme(themeMode);
+  applyTheme();
+});
+
+themeMedia.addEventListener("change", () => {
+  if (themeMode === "auto") applyTheme();
+});
+
+applyTheme();
+
+
+// ==============================
+// 15. 初始化
 // ==============================
 
 syncSettingsUI();
