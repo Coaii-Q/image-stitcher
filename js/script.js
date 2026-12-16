@@ -979,6 +979,10 @@ const lightboxState = {
   dragging: false,
   lastX: 0,
   lastY: 0,
+  multiTouch: false,
+  tapTime: 0,
+  tapX: 0,
+  tapY: 0,
 };
 
 function applyLightboxTransform() {
@@ -1106,8 +1110,19 @@ lightboxStage.addEventListener("wheel", (event) => {
 lightboxStage.addEventListener("pointerdown", (event) => {
   if (event.pointerType === "mouse" && event.button !== 0) return;
 
+  if (lightboxState.pointers.size === 0) {
+    lightboxState.multiTouch = false;
+  } else {
+    lightboxState.multiTouch = true;
+  }
+
   lightboxStage.setPointerCapture(event.pointerId);
-  lightboxState.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  lightboxState.pointers.set(event.pointerId, {
+    x: event.clientX,
+    y: event.clientY,
+    startX: event.clientX,
+    startY: event.clientY,
+  });
 
   if (lightboxState.pointers.size === 1) {
     lightboxState.dragging = true;
@@ -1120,9 +1135,15 @@ lightboxStage.addEventListener("pointerdown", (event) => {
 });
 
 lightboxStage.addEventListener("pointermove", (event) => {
-  if (!lightboxState.pointers.has(event.pointerId)) return;
+  const existing = lightboxState.pointers.get(event.pointerId);
+  if (!existing) return;
 
-  lightboxState.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  lightboxState.pointers.set(event.pointerId, {
+    x: event.clientX,
+    y: event.clientY,
+    startX: existing.startX,
+    startY: existing.startY,
+  });
 
   if (lightboxState.pointers.size === 1 && lightboxState.dragging) {
     const dx = event.clientX - lightboxState.lastX;
@@ -1159,7 +1180,36 @@ lightboxStage.addEventListener("pointermove", (event) => {
 });
 
 function endLightboxPointer(event) {
+  const pointer = lightboxState.pointers.get(event.pointerId);
   lightboxState.pointers.delete(event.pointerId);
+
+  // 触摸双击复原：单指、移动小、非多指手势
+  if (pointer && lightboxState.pointers.size === 0 && !lightboxState.multiTouch) {
+    const moved = Math.hypot(
+      event.clientX - pointer.startX,
+      event.clientY - pointer.startY
+    );
+
+    if (moved < 8) {
+      const now = performance.now();
+      const dt = now - lightboxState.tapTime;
+      const dist = Math.hypot(
+        event.clientX - lightboxState.tapX,
+        event.clientY - lightboxState.tapY
+      );
+
+      if (dt < 320 && dist < 30) {
+        resetLightboxView(true);
+        lightboxState.tapTime = 0;
+      } else {
+        lightboxState.tapTime = now;
+        lightboxState.tapX = event.clientX;
+        lightboxState.tapY = event.clientY;
+      }
+    } else {
+      lightboxState.tapTime = 0;
+    }
+  }
 
   if (lightboxState.pointers.size === 0) {
     lightboxState.dragging = false;
@@ -1176,6 +1226,10 @@ lightboxStage.addEventListener("pointercancel", endLightboxPointer);
 
 lightboxStage.addEventListener("dblclick", () => {
   resetLightboxView(true);
+});
+
+lightboxStage.addEventListener("contextmenu", (event) => {
+  event.preventDefault();
 });
 
 canvas.addEventListener("click", () => {
