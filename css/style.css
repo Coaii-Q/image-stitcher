@@ -60,6 +60,7 @@
 
 body {
   margin: 0;
+  overscroll-behavior-y: contain;
   background: var(--bg);
   color: var(--text);
   font-family: Arial, "Microsoft YaHei", sans-serif;
@@ -487,7 +488,7 @@ footer {
 
 /* 桌面固定高度，内部滚动 */
 
-@media (min-width: 901px) {
+@media (min-width: 901px) and (min-height: 600px) {
   body {
     height: 100vh;
     overflow: hidden;
@@ -497,6 +498,15 @@ footer {
 /* 移动端：预览在上，缩略图横条，设置在下 */
 
 @media (max-width: 900px) {
+  .theme-toggle {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+  }
+
   .workspace {
     display: flex;
     flex-direction: column;
@@ -505,41 +515,157 @@ footer {
     gap: 12px;
   }
 
-  .preview-panel {
-    order: 1;
-    height: 48vh;
-    min-height: 280px;
-  }
-
+  /* 顶部：输入缩略图条 */
   .strip-panel {
-    order: 2;
+    order: 1;
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
     overflow: visible;
-  }
-
-  .settings-panel {
-    order: 3;
-    overflow: visible;
-  }
-
-  .strip-panel,
-  .settings-panel {
     flex: 0 0 auto;
   }
 
-  .image-strip {
+  .strip-panel .section-heading {
+    grid-column: 1;
+    margin: 0;
+    gap: 6px;
+  }
+
+  .strip-panel .section-heading h2 {
+    font-size: 14px;
+  }
+
+  .strip-panel .section-heading span {
+    font-size: 11px;
+  }
+
+  .strip-panel #upload-button {
+    grid-column: 2;
+    width: auto;
+    padding: 6px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .strip-panel .strip-actions {
+    grid-column: 3;
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+    margin: 0;
+  }
+
+  .strip-panel .strip-actions button {
+    width: auto;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  .strip-panel .strip-hint {
+    display: none;
+  }
+
+  .strip-panel .image-strip {
+    grid-column: 1 / -1;
     flex-direction: row;
     overflow-x: auto;
     overflow-y: hidden;
-    padding-bottom: 4px;
+    margin-top: 4px;
+    padding: 2px 0;
     padding-right: 0;
+    gap: 6px;
   }
 
-  .image-item {
-    width: 84px;
+  .strip-panel .image-strip .empty-message {
+    width: 100%;
+    padding: 12px 6px;
+  }
+
+  .strip-panel .image-item {
+    width: 64px;
+    height: 64px;
+    aspect-ratio: auto;
+  }
+
+  /* 中间：主预览 */
+  .preview-panel {
+    order: 2;
+    height: 44vh;
+    min-height: 250px;
+    max-height: 420px;
+    flex: 0 0 auto;
   }
 
   .canvas-container {
     min-height: 180px;
+  }
+
+  /* 底部：设置横向滑动卡片 */
+  .settings-panel {
+    order: 3;
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: row;
+    gap: 10px;
+    padding: 12px;
+    overflow-x: auto;
+    overflow-y: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .settings-panel::-webkit-scrollbar {
+    display: none;
+  }
+
+  .settings-panel .settings-group {
+    flex: 0 0 86%;
+    min-width: 0;
+    scroll-snap-align: center;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg);
+  }
+
+  .settings-panel .settings-group + .settings-group {
+    padding-top: 12px;
+  }
+
+  .settings-panel .settings-group:last-child {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+  }
+
+  .settings-panel .settings-title {
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+
+  .settings-panel .settings-body {
+    gap: 10px;
+  }
+}
+
+/* 矮屏/横屏手机：放开页面滚动，避免底部被裁 */
+@media (max-height: 599px) {
+  body {
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .workspace {
+    min-height: 340px;
+  }
+
+  .preview-panel {
+    min-height: 300px;
   }
 }
 
@@ -840,4 +966,241 @@ footer {
 
 .crop-hint-text[hidden] {
   display: none;
+}
+
+/* 左侧管理/清空按钮 */
+
+.strip-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.strip-actions button {
+  padding: 7px 4px;
+  font-size: 12px;
+  background: var(--surface-2);
+  color: var(--text-soft);
+}
+
+.strip-actions .danger-ghost {
+  color: var(--danger);
+}
+
+/* 管理弹窗 */
+
+.manage-dialog {
+  width: min(760px, 94vw);
+}
+
+.manage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 12px;
+  max-height: 48vh;
+  overflow-y: auto;
+  padding: 3px;
+}
+
+.manage-item {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--thumb-bg);
+  cursor: pointer;
+  transition: opacity 0.15s, border-color 0.15s;
+}
+
+.manage-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.manage-item.selected {
+  border-color: var(--accent);
+}
+
+.manage-item.unselected {
+  opacity: 0.45;
+}
+
+.manage-item.unselected:hover {
+  opacity: 0.75;
+}
+
+.manage-item .selection-number {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: bold;
+  box-shadow: 0 2px 6px #0004;
+  pointer-events: none;
+}
+
+.manage-item .thumb-delete {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  right: auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--delete-bg);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  opacity: 1;
+  z-index: 2;
+}
+
+.manage-footer {
+  justify-content: space-between;
+  margin-top: 16px;
+}
+
+.danger-button {
+  background: var(--danger);
+  color: #fff;
+}
+
+.danger-button:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+/* 确认弹窗 */
+
+.confirm-dialog {
+  width: min(360px, 90vw);
+  padding: 22px;
+  border: none;
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 15px 50px var(--dialog-shadow);
+}
+
+.confirm-dialog::backdrop {
+  background: var(--backdrop);
+  backdrop-filter: blur(3px);
+}
+
+.confirm-dialog h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+}
+
+.confirm-dialog p {
+  margin: 0 0 16px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.confirm-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-soft);
+  margin-bottom: 18px;
+  cursor: pointer;
+}
+
+.confirm-check input {
+  accent-color: var(--accent);
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.confirm-actions button {
+  background: var(--surface-2);
+}
+
+.confirm-actions .danger-button {
+  background: var(--danger);
+  color: #fff;
+}
+
+/* 设置里的提醒开关 */
+
+.setting-inline {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.setting-inline > span:first-child {
+  grid-column: auto;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
+.setting-inline input[type="checkbox"] {
+  width: auto;
+  accent-color: var(--accent);
+}
+
+/* 下拉复位指示器 */
+
+.pull-indicator {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translate(-50%, -48px);
+  opacity: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.18s, background-color 0.18s;
+  z-index: 5;
+}
+
+.pull-indicator.visible {
+  opacity: 1;
+}
+
+.pull-indicator.ready {
+  background: var(--accent);
+}
+
+.pull-indicator .pull-icon {
+  display: inline-block;
+  transition: transform 0.18s;
+}
+
+.pull-indicator.ready .pull-icon {
+  transform: rotate(180deg);
+}
+
+.manage-hint {
+  margin: 12px 0 10px;
+  font-size: 12px;
+  color: var(--text-faint);
 }

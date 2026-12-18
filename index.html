@@ -33,6 +33,11 @@
         + 添加图片
       </button>
 
+      <div class="strip-actions">
+        <button id="manage-button" type="button">管理</button>
+        <button id="clear-all-button" class="danger-ghost" type="button">清空</button>
+      </div>
+
       <p class="strip-hint">拖拽缩略图可排序</p>
 
       <div id="image-list" class="image-strip">
@@ -63,6 +68,10 @@
           <span class="crop-arrow crop-arrow-right">→</span>
         </div>
         <p id="crop-hint-text" class="crop-hint-text" hidden>点击查看完整预览图</p>
+        <div id="pull-indicator" class="pull-indicator" aria-hidden="true">
+          <span class="pull-icon">↓</span>
+          <span id="pull-text">下拉复位预览</span>
+        </div>
       </div>
     </section>
 
@@ -136,6 +145,11 @@
             <input id="bg-alpha" type="range" min="0" max="100" value="0">
             <output id="bg-alpha-value">0%</output>
           </label>
+          
+          <label class="setting setting-inline">
+            <input id="clear-confirm-enabled" type="checkbox" checked>
+            <span>清空全部时提醒</span>
+          </label>
         </div>
       </div>
     </aside>
@@ -181,6 +195,40 @@
     </div>
     <div id="lightbox-stage" class="lightbox-stage">
       <img id="lightbox-img" alt="">
+    </div>
+  </dialog>
+
+  <dialog id="manage-dialog" class="picker-dialog manage-dialog">
+    <div class="picker-header">
+      <div>
+        <h2>图片管理</h2>
+        <p id="manage-count">共 0 张</p>
+      </div>
+      <button id="manage-close" class="icon-button" type="button">✕</button>
+    </div>
+
+    <p class="manage-hint">这里会显示之前选择的所有图片</p>
+    
+    <div id="manage-grid" class="manage-grid"></div>
+
+    <div class="picker-footer manage-footer">
+      <button id="manage-clear" class="danger-button" type="button">清空全部</button>
+      <button id="manage-done" class="primary-button" type="button">完成</button>
+    </div>
+  </dialog>
+
+  <dialog id="clear-confirm-dialog" class="confirm-dialog">
+    <h2>清空全部图片？</h2>
+    <p id="clear-confirm-text">将移除 0 张图片，操作不可撤销。</p>
+
+    <label class="confirm-check">
+      <input id="clear-confirm-skip" type="checkbox">
+      <span>不再提醒</span>
+    </label>
+
+    <div class="confirm-actions">
+      <button id="clear-confirm-cancel" type="button">取消</button>
+      <button id="clear-confirm-ok" class="danger-button" type="button">确认清空</button>
     </div>
   </dialog>
 

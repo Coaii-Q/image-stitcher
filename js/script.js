@@ -9,6 +9,22 @@ const previewSize = document.querySelector("#preview-size");
 const exportButton = document.querySelector("#export-button");
 const layoutButtons = document.querySelectorAll(".layout-button");
 
+// 管理 / 清空
+const manageButton = document.querySelector("#manage-button");
+const clearAllButton = document.querySelector("#clear-all-button");
+const manageDialog = document.querySelector("#manage-dialog");
+const manageGrid = document.querySelector("#manage-grid");
+const manageCount = document.querySelector("#manage-count");
+const manageClose = document.querySelector("#manage-close");
+const manageDone = document.querySelector("#manage-done");
+const manageClear = document.querySelector("#manage-clear");
+const clearConfirmDialog = document.querySelector("#clear-confirm-dialog");
+const clearConfirmText = document.querySelector("#clear-confirm-text");
+const clearConfirmSkip = document.querySelector("#clear-confirm-skip");
+const clearConfirmCancel = document.querySelector("#clear-confirm-cancel");
+const clearConfirmOk = document.querySelector("#clear-confirm-ok");
+const clearConfirmEnabled = document.querySelector("#clear-confirm-enabled");
+
 // 设置控件
 const gapRange = document.querySelector("#gap-range");
 const gapValue = document.querySelector("#gap-value");
@@ -33,6 +49,7 @@ const pickerClearButton = document.querySelector("#picker-clear");
 
 // 正式导入的图片
 let images = [];
+let selectedOrderIds = [];
 let mode = "horizontal";
 let nextId = 0;
 
@@ -259,13 +276,17 @@ pickerConfirm.addEventListener("click", () => {
 
   selectionOrder.forEach((index) => {
     const candidate = candidates[index];
+    const id = nextId++;
 
     images.push({
-      id: nextId++,
+      id,
       file: candidate.file,
       url: candidate.url,
       img: candidate.img,
+      selected: true,
     });
+
+    selectedOrderIds.push(id);
   });
 
   candidates.forEach((candidate, index) => {
@@ -321,6 +342,7 @@ function syncSettingsUI() {
   bgColorInput.value = options.bgColor;
   bgAlphaRange.value = Math.round((1 - options.bgAlpha) * 100);
   bgAlphaValue.textContent = `${bgAlphaRange.value}%`;
+  clearConfirmEnabled.checked = isClearConfirmEnabled();
 }
 
 gapRange.addEventListener("input", () => {
@@ -411,8 +433,10 @@ imageList.addEventListener("click", (event) => {
     if (index === -1) return;
 
     if (button.dataset.action === "delete") {
+      const id = images[index].id;
       URL.revokeObjectURL(images[index].url);
       images.splice(index, 1);
+      selectedOrderIds = selectedOrderIds.filter((item) => item !== id);
       render();
     }
     return;
@@ -490,7 +514,7 @@ imageList.addEventListener("drop", (event) => {
   const targetId = Number(target.dataset.id);
   if (targetId === dragId) return;
 
-  const fromIndex = images.findIndex((image) => image.id === dragId);
+  const fromIndex = selectedOrderIds.indexOf(dragId);
   if (fromIndex === -1) return;
 
   const isRow = getComputedStyle(imageList).flexDirection === "row";
@@ -499,13 +523,13 @@ imageList.addEventListener("drop", (event) => {
     ? event.clientX > rect.left + rect.width / 2
     : event.clientY > rect.top + rect.height / 2;
 
-  const [moved] = images.splice(fromIndex, 1);
+  const [movedId] = selectedOrderIds.splice(fromIndex, 1);
 
-  let insertIndex = images.findIndex((image) => image.id === targetId);
-  if (insertIndex === -1) insertIndex = images.length;
+  let insertIndex = selectedOrderIds.indexOf(targetId);
+  if (insertIndex === -1) insertIndex = selectedOrderIds.length;
   if (insertAfter) insertIndex += 1;
 
-  images.splice(insertIndex, 0, moved);
+  selectedOrderIds.splice(insertIndex, 0, movedId);
 
   dragId = null;
   render();
@@ -516,21 +540,234 @@ imageList.addEventListener("drop", (event) => {
 // 11. 更新界面
 // ==============================
 
+// ==============================
+// 管理弹窗与清空
+// ==============================
+
+const CLEAR_CONFIRM_KEY = "image-stitcher-clear-confirm-enabled";
+
+function isClearConfirmEnabled() {
+  try {
+    return localStorage.getItem(CLEAR_CONFIRM_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+function setClearConfirmEnabled(enabled) {
+  try {
+    localStorage.setItem(CLEAR_CONFIRM_KEY, String(enabled));
+  } catch {
+    // 隐私模式等情况下忽略
+  }
+
+  clearConfirmEnabled.checked = enabled;
+}
+
+clearConfirmEnabled.addEventListener("change", () => {
+  setClearConfirmEnabled(clearConfirmEnabled.checked);
+});
+
+function clearAllImages() {
+  images.forEach((image) => URL.revokeObjectURL(image.url));
+  images = [];
+  selectedOrderIds = [];
+  dragId = null;
+
+  if (lightbox.open) closeLightbox();
+  if (manageDialog.open) manageDialog.close();
+
+  render();
+}
+
+function requestClearAll() {
+  if (images.length === 0) return;
+
+  if (!isClearConfirmEnabled()) {
+    clearAllImages();
+    return;
+  }
+
+  clearConfirmText.textContent = `将移除 ${images.length} 张图片，操作不可撤销。`;
+  clearConfirmSkip.checked = false;
+  clearConfirmDialog.showModal();
+}
+
+clearAllButton.addEventListener("click", requestClearAll);
+manageClear.addEventListener("click", requestClearAll);
+
+clearConfirmCancel.addEventListener("click", () => {
+  clearConfirmDialog.close();
+});
+
+clearConfirmOk.addEventListener("click", () => {
+  if (clearConfirmSkip.checked) {
+    setClearConfirmEnabled(false);
+  }
+
+  clearConfirmDialog.close();
+  clearAllImages();
+});
+
+clearConfirmDialog.addEventListener("click", (event) => {
+  if (event.target === clearConfirmDialog) {
+    clearConfirmDialog.close();
+  }
+});
+
+// 管理弹窗
+
+function openManage() {
+  renderManage();
+  manageDialog.showModal();
+}
+
+function closeManage() {
+  if (manageDialog.open) {
+    manageDialog.close();
+  }
+}
+
+manageButton.addEventListener("click", openManage);
+manageClose.addEventListener("click", closeManage);
+manageDone.addEventListener("click", closeManage);
+
+function renderManage() {
+  manageGrid.innerHTML = "";
+
+  const activeImages = getActiveImages();
+
+  manageCount.textContent =
+    activeImages.length === images.length
+      ? `共 ${images.length} 张`
+      : `共 ${images.length} 张 · 已选 ${activeImages.length} 张`;
+
+  manageClear.disabled = images.length === 0;
+
+  if (images.length === 0) {
+    manageGrid.innerHTML = '<p class="empty-message">还没有图片</p>';
+    return;
+  }
+
+  images.forEach((image) => {
+    const number = selectedOrderIds.indexOf(image.id) + 1;
+    const selected = number > 0;
+
+    const item = document.createElement("div");
+    item.className = "manage-item";
+    item.dataset.id = image.id;
+    item.title = image.file.name;
+    item.setAttribute("aria-pressed", String(selected));
+
+    if (selected) {
+      item.classList.add("selected");
+    } else {
+      item.classList.add("unselected");
+    }
+
+    const thumbnail = document.createElement("img");
+    thumbnail.src = image.url;
+    thumbnail.alt = image.file.name;
+    item.appendChild(thumbnail);
+
+    if (selected) {
+      const badge = document.createElement("span");
+      badge.className = "selection-number";
+      badge.textContent = number;
+      item.appendChild(badge);
+    }
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "thumb-delete";
+    deleteButton.dataset.action = "delete";
+    deleteButton.title = "删除";
+    deleteButton.textContent = "✕";
+    item.appendChild(deleteButton);
+
+    manageGrid.appendChild(item);
+  });
+}
+
+manageGrid.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-action='delete']");
+
+  if (button) {
+    const item = button.closest(".manage-item");
+    if (!item) return;
+
+    const index = images.findIndex(
+      (image) => image.id === Number(item.dataset.id)
+    );
+
+    if (index === -1) return;
+
+    const id = images[index].id;
+    URL.revokeObjectURL(images[index].url);
+    images.splice(index, 1);
+    selectedOrderIds = selectedOrderIds.filter((item) => item !== id);
+    render();
+    return;
+  }
+
+  const item = event.target.closest(".manage-item");
+  if (!item) return;
+
+  const id = Number(item.dataset.id);
+  const imageIndex = images.findIndex((img) => img.id === id);
+  if (imageIndex === -1) return;
+
+  const image = images[imageIndex];
+  const position = selectedOrderIds.indexOf(id);
+
+  if (position !== -1) {
+    selectedOrderIds.splice(position, 1);
+    image.selected = false;
+  } else {
+    selectedOrderIds.push(id);
+    image.selected = true;
+  }
+
+  render();
+});
+
+
 function render() {
   renderList();
   drawCanvas();
+
+  if (manageDialog.open) {
+    renderManage();
+  }
+}
+
+function getActiveImages() {
+  return selectedOrderIds
+    .map((id) => images.find((image) => image.id === id))
+    .filter(Boolean);
 }
 
 function renderList() {
   imageList.innerHTML = "";
-  imageCount.textContent = `${images.length} 张`;
+
+  const activeImages = getActiveImages();
+
+  imageCount.textContent =
+    activeImages.length === images.length
+      ? `${images.length} 张`
+      : `${activeImages.length} / ${images.length} 张`;
 
   if (images.length === 0) {
     imageList.innerHTML = '<p class="empty-message">还没有图片</p>';
     return;
   }
 
-  images.forEach((image, index) => {
+  if (activeImages.length === 0) {
+    imageList.innerHTML = '<p class="empty-message">没有选中的图片</p>';
+    return;
+  }
+
+  activeImages.forEach((image, index) => {
     const item = document.createElement("div");
     item.className = "image-item";
     item.dataset.id = image.id;
@@ -591,6 +828,7 @@ function computeLayout() {
   const gap = options.gap;
   const ratio = parseRatio(options.ratio);
   const items = [];
+  const activeImages = getActiveImages();
 
   let width = 0;
   let height = 0;
@@ -599,7 +837,7 @@ function computeLayout() {
     let x = 0;
     let maxHeight = 0;
 
-    images.forEach(({ img }) => {
+    activeImages.forEach(({ img }) => {
       const h = options.baseSize;
       const w = ratio
         ? options.baseSize * ratio
@@ -617,7 +855,7 @@ function computeLayout() {
     let y = 0;
     let maxWidth = 0;
 
-    images.forEach(({ img }) => {
+    activeImages.forEach(({ img }) => {
       const w = options.baseSize;
       const h = ratio
         ? options.baseSize / ratio
@@ -632,12 +870,12 @@ function computeLayout() {
     width = maxWidth;
     height = Math.max(0, y - gap);
   } else {
-    const cols = Math.min(options.gridColumns, images.length);
+    const cols = Math.min(options.gridColumns, activeImages.length);
     const cellW = options.cellSize;
     const cellH = ratio ? cellW / ratio : cellW;
-    const rows = Math.ceil(images.length / cols);
+    const rows = Math.ceil(activeImages.length / cols);
 
-    images.forEach(({ img }, index) => {
+    activeImages.forEach(({ img }, index) => {
       const row = Math.floor(index / cols);
       const col = index % cols;
 
@@ -694,12 +932,18 @@ function drawImageFit(img, x, y, w, h, fit) {
 }
 
 function drawCanvas() {
-  if (images.length === 0) {
+  const activeImages = getActiveImages();
+
+  if (activeImages.length === 0) {
     canvas.width = 0;
     canvas.height = 0;
     canvas.style.display = "none";
     canvasEmpty.style.display = "block";
-    previewSize.textContent = "等待图片";
+    canvasEmpty.textContent =
+      images.length === 0
+        ? "添加图片后，这里会显示拼接结果。"
+        : "没有选中的图片，在管理里点选图片。";
+    previewSize.textContent = images.length === 0 ? "等待图片" : "没有选中";
     exportButton.disabled = true;
 
     const arrows = document.querySelector("#crop-arrows");
@@ -755,7 +999,7 @@ function drawCanvas() {
   const scaledNote = scale < 1 ? "（已自动缩小）" : "";
   previewSize.textContent = `${canvas.width} × ${canvas.height} px${scaledNote}`;
 
-  exportButton.disabled = isExporting;
+  exportButton.disabled = isExporting || getActiveImages().length === 0;
   updatePreviewDisplay();
 }
 
@@ -797,7 +1041,7 @@ exportButton.addEventListener("click", () => {
 
   canvas.toBlob((blob) => {
     isExporting = false;
-    exportButton.disabled = images.length === 0;
+    exportButton.disabled = getActiveImages().length === 0;
     exportButton.textContent = originalText;
 
     if (!blob) {
@@ -897,7 +1141,7 @@ applyTheme();
 const canvasContainer = canvas.parentElement;
 
 function updatePreviewDisplay() {
-  if (images.length === 0 || canvas.width === 0 || canvas.height === 0) return;
+  if (getActiveImages().length === 0 || canvas.width === 0 || canvas.height === 0) return;
 
   const style = getComputedStyle(canvasContainer);
   const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
@@ -947,12 +1191,12 @@ function updatePreviewDisplay() {
 
 if (typeof ResizeObserver !== "undefined") {
   const previewObserver = new ResizeObserver(() => {
-    if (images.length > 0) updatePreviewDisplay();
+    if (getActiveImages().length > 0) updatePreviewDisplay();
   });
   previewObserver.observe(canvasContainer);
 } else {
   window.addEventListener("resize", () => {
-    if (images.length > 0) updatePreviewDisplay();
+    if (getActiveImages().length > 0) updatePreviewDisplay();
   });
 }
 
@@ -1233,7 +1477,12 @@ lightboxStage.addEventListener("contextmenu", (event) => {
 });
 
 canvas.addEventListener("click", () => {
-  if (images.length === 0) return;
+  if (suppressCanvasClick) {
+    suppressCanvasClick = false;
+    return;
+  }
+
+  if (getActiveImages().length === 0) return;
 
   canvas.toBlob((blob) => {
     if (!blob) return;
@@ -1242,6 +1491,125 @@ canvas.addEventListener("click", () => {
   }, "image/png");
 });
 
+// ==============================
+// 17. 下拉复位预览（触摸）
+// ==============================
+
+let suppressCanvasClick = false;
+
+const pullIndicator = document.querySelector("#pull-indicator");
+const pullText = document.querySelector("#pull-text");
+
+const PULL_THRESHOLD = 64;
+const MAX_PULL = 110;
+
+let pullStartY = null;
+let pullDistance = 0;
+let pullActive = false;
+
+function setPullUI(distance, ready) {
+  if (!pullIndicator || !pullText) return;
+
+  pullIndicator.classList.toggle("visible", distance > 4);
+  pullIndicator.classList.toggle("ready", ready);
+  pullIndicator.style.transform = `translate(-50%, ${
+    Math.min(distance, MAX_PULL) - 48
+  }px)`;
+  pullText.textContent = ready ? "松开复位预览" : "下拉复位预览";
+}
+
+function resetPullUI() {
+  if (!pullIndicator || !pullText) return;
+
+  pullIndicator.classList.remove("visible", "ready");
+  pullIndicator.style.transform = "";
+  pullText.textContent = "下拉复位预览";
+}
+
+canvasContainer.addEventListener(
+  "touchstart",
+  (event) => {
+    if (event.touches.length !== 1) return;
+    if (getActiveImages().length === 0) return;
+    if (window.scrollY > 0) return;
+    if (
+      lightbox.open ||
+      pickerDialog.open ||
+      manageDialog.open ||
+      clearConfirmDialog.open
+    ) {
+      return;
+    }
+
+    pullStartY = event.touches[0].clientY;
+    pullDistance = 0;
+    pullActive = false;
+  },
+  { passive: true }
+);
+
+canvasContainer.addEventListener(
+  "touchmove",
+  (event) => {
+    if (pullStartY === null) return;
+
+    if (event.touches.length !== 1) {
+      pullStartY = null;
+      pullActive = false;
+      resetPullUI();
+      return;
+    }
+
+    const dy = event.touches[0].clientY - pullStartY;
+
+    if (dy <= 0 || window.scrollY > 0) {
+      pullStartY = null;
+      pullActive = false;
+      resetPullUI();
+      return;
+    }
+
+    pullActive = true;
+    event.preventDefault();
+
+    pullDistance = Math.min(MAX_PULL, dy * 0.55);
+    setPullUI(pullDistance, pullDistance >= PULL_THRESHOLD);
+  },
+  { passive: false }
+);
+
+function endPull() {
+  if (pullStartY === null) return;
+
+  const shouldReset = pullActive && pullDistance >= PULL_THRESHOLD;
+
+  pullStartY = null;
+  pullDistance = 0;
+  pullActive = false;
+
+  if (shouldReset) {
+    suppressCanvasClick = true;
+    setTimeout(() => {
+      suppressCanvasClick = false;
+    }, 350);
+
+    render();
+
+    if (pullIndicator && pullText) {
+      pullIndicator.classList.add("visible");
+      pullIndicator.classList.remove("ready");
+      pullIndicator.style.transform = "translate(-50%, 8px)";
+      pullText.textContent = "预览已复位";
+    }
+
+    setTimeout(resetPullUI, 450);
+  } else {
+    resetPullUI();
+  }
+}
+
+canvasContainer.addEventListener("touchend", endPull);
+canvasContainer.addEventListener("touchcancel", endPull);
 
 syncSettingsUI();
 render();
