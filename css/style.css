@@ -498,6 +498,19 @@ footer {
 /* 移动端：预览在上，缩略图横条，设置在下 */
 
 @media (max-width: 900px) {
+  .header {
+    padding-top: 48px;
+  }
+
+  .download-link {
+    position: absolute;
+    top: 8px;
+    right: 52px;
+    height: 34px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  
   .theme-toggle {
     position: absolute;
     top: 8px;
@@ -1203,4 +1216,192 @@ footer {
   margin: 12px 0 10px;
   font-size: 12px;
   color: var(--text-faint);
+}
+
+/* 导出设置 */
+
+.setting-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-faint);
+}
+
+body[data-export-format="png"] .export-quality-setting {
+  display: none;
+}
+
+/* 导出分裂按钮 + 弹出菜单 */
+
+.export-split {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  flex: 0 0 auto;
+}
+
+.export-split .export-button {
+  border-radius: 8px 0 0 8px;
+  padding-right: 12px;
+}
+
+.export-toggle {
+  background: var(--accent);
+  color: #fff;
+  border-left: 1px solid #ffffff33;
+  border-radius: 0 8px 8px 0;
+  padding: 0 10px;
+  font-size: 12px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+}
+
+.export-toggle:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.export-toggle:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.export-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 220px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px var(--shadow), 0 2px 8px var(--shadow);
+  z-index: 100;
+  display: grid;
+  gap: 10px;
+}
+
+.export-menu[hidden] {
+  display: none;
+}
+
+.export-menu-title {
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.export-format-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.export-format-option {
+  padding: 8px 4px;
+  font-size: 12px;
+  background: var(--surface-2);
+  color: var(--text-soft);
+  border-radius: 8px;
+}
+
+.export-format-option.active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  outline: 1px solid var(--accent);
+}
+
+.export-format-option:disabled {
+  opacity: 0.35;
+}
+
+.export-quality {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+.export-quality[hidden] {
+  display: none;
+}
+
+.export-quality input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.export-quality output {
+  font-size: 11px;
+  color: var(--text-faint);
+  min-width: 32px;
+  text-align: right;
+}
+
+.export-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-faint);
+}
+
+.export-note[hidden] {
+  display: none;
+}
+
+/* 导出质量预览层 */
+
+.quality-preview {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: none;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  z-index: 2;
+}
+
+.quality-preview.visible {
+  display: block;
+}
+
+.export-chevron {
+  display: block;
+}
+
+/* 离线版下载入口 */
+
+.download-link {
+  position: fixed;
+  top: 12px;
+  right: 62px;
+  z-index: 50;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 10px var(--shadow);
+  font-size: 13px;
+  text-decoration: none;
+  transition: background-color 0.15s, opacity 0.15s;
+}
+
+.download-link:hover {
+  background: var(--surface-2);
+}
+
+.download-link[hidden] {
+  display: none;
 }

@@ -5,6 +5,7 @@ const imageCount = document.querySelector("#image-count");
 const canvas = document.querySelector("#preview-canvas");
 const ctx = canvas.getContext("2d");
 const canvasEmpty = document.querySelector("#canvas-empty");
+const qualityPreview = document.querySelector("#quality-preview");
 const previewSize = document.querySelector("#preview-size");
 const exportButton = document.querySelector("#export-button");
 const layoutButtons = document.querySelectorAll(".layout-button");
@@ -36,6 +37,16 @@ const fitSelect = document.querySelector("#fit-select");
 const bgColorInput = document.querySelector("#bg-color");
 const bgAlphaRange = document.querySelector("#bg-alpha");
 const bgAlphaValue = document.querySelector("#bg-alpha-value");
+const exportSplit = document.querySelector("#export-split");
+const exportMenuToggle = document.querySelector("#export-menu-toggle");
+const exportMenu = document.querySelector("#export-menu");
+const exportFormatOptions = document.querySelectorAll(".export-format-option");
+const exportQualityRange = document.querySelector("#export-quality");
+const exportQualityValue = document.querySelector("#export-quality-value");
+const exportQualityWrap = document.querySelector("#export-quality-wrap");
+const exportNote = document.querySelector("#export-note");
+const imgAlphaRange = document.querySelector("#img-alpha");
+const imgAlphaValue = document.querySelector("#img-alpha-value");
 
 // 图片选择器
 const pickerDialog = document.querySelector("#picker-dialog");
@@ -52,6 +63,14 @@ let images = [];
 let selectedOrderIds = [];
 let mode = "horizontal";
 let nextId = 0;
+
+// 示例图片：assets/examples/ 里的图片会自动加载
+const exampleModules = import.meta.glob(
+  "../assets/examples/*.{png,jpg,jpeg,webp,gif,avif,svg}",
+  { eager: true, query: "?url", import: "default" }
+);
+
+const exampleUrls = Object.values(exampleModules);
 
 // 临时选择的图片
 let candidates = [];
@@ -74,6 +93,9 @@ const options = {
   fit: "contain",
   bgColor: "#ffffff",
   bgAlpha: 1,
+  imgAlpha: 1,
+  exportFormat: "png",
+  exportQuality: 0.92,
 };
 
 // Canvas 安全上限
@@ -274,6 +296,9 @@ pickerDialog.addEventListener("cancel", (event) => {
 pickerConfirm.addEventListener("click", () => {
   const selectedCandidates = new Set(selectionOrder);
 
+  // 用户确认导入真实图片时，自动移除示例
+  removeExampleImages();
+
   selectionOrder.forEach((index) => {
     const candidate = candidates[index];
     const id = nextId++;
@@ -342,7 +367,17 @@ function syncSettingsUI() {
   bgColorInput.value = options.bgColor;
   bgAlphaRange.value = Math.round((1 - options.bgAlpha) * 100);
   bgAlphaValue.textContent = `${bgAlphaRange.value}%`;
+
+  imgAlphaRange.value = Math.round((1 - options.imgAlpha) * 100);
+  imgAlphaValue.textContent = `${imgAlphaRange.value}%`;
+
+  exportQualityRange.value = Math.round(options.exportQuality * 100);
+  exportQualityValue.textContent = `${exportQualityRange.value}%`;
+
   clearConfirmEnabled.checked = isClearConfirmEnabled();
+
+  setupExportFormatSupport();
+  updateExportUI();
 }
 
 gapRange.addEventListener("input", () => {
@@ -408,9 +443,205 @@ bgColorInput.addEventListener("input", () => {
   drawCanvas();
 });
 
+let qualityPreviewUrl = null;
+let qualityPreviewTimer = null;
+let qualityPreviewSeq = 0;
+
+function clearQualityPreview() {
+  if (qualityPreviewTimer) {
+    clearTimeout(qualityPreviewTimer);
+    qualityPreviewTimer = null;
+  }
+
+  qualityPreviewSeq += 1;
+
+  if (qualityPreviewUrl) {
+    URL.revokeObjectURL(qualityPreviewUrl);
+    qualityPreviewUrl = null;
+  }
+
+  if (qualityPreview) {
+    qualityPreview.classList.remove("visible");
+    qualityPreview.removeAttribute("src");
+  }
+}
+
+function buildExportSource(format) {
+  const mimeMap = {
+    png: "image/png",
+    jpeg: "image/jpeg",
+    webp: "image/webp",
+  };
+  const mime = mimeMap[format] || "image/png";
+
+  if (format !== "jpeg") {
+    return { source: canvas, mime };
+  }
+
+  const temp = document.createElement("canvas");
+  temp.width = canvas.width;
+  temp.height = canvas.height;
+
+  const tctx = temp.getContext("2d");
+  tctx.fillStyle = options.bgColor || "#ffffff";
+  tctx.fillRect(0, 0, temp.width, temp.height);
+  tctx.drawImage(canvas, 0, 0);
+
+  return { source: temp, mime };
+}
+
+function renderQualityPreview() {
+  const format = options.exportFormat;
+
+  if (
+    format === "png" ||
+    getActiveImages().length === 0 ||
+    canvas.width === 0 ||
+    canvas.height === 0
+  ) {
+    clearQualityPreview();
+    return;
+  }
+
+  const seq = ++qualityPreviewSeq;
+  const { source, mime } = buildExportSource(format);
+
+  source.toBlob(
+    (blob) => {
+      if (seq !== qualityPreviewSeq) return;
+
+      if (!blob) {
+        clearQualityPreview();
+        return;
+      }
+
+      if (qualityPreviewUrl) {
+        URL.revokeObjectURL(qualityPreviewUrl);
+      }
+
+      qualityPreviewUrl = URL.createObjectURL(blob);
+
+      if (qualityPreview) {
+        qualityPreview.src = qualityPreviewUrl;
+        qualityPreview.style.width = canvas.style.width;
+        qualityPreview.style.height = canvas.style.height;
+        qualityPreview.classList.add("visible");
+      }
+    },
+    mime,
+    options.exportQuality
+  );
+}
+
+function scheduleQualityPreview() {
+  if (options.exportFormat === "png") {
+    clearQualityPreview();
+    return;
+  }
+
+  if (qualityPreviewTimer) {
+    clearTimeout(qualityPreviewTimer);
+  }
+
+  qualityPreviewTimer = setTimeout(() => {
+    qualityPreviewTimer = null;
+    renderQualityPreview();
+  }, 250);
+}
+
+function canExportMime(mime) {
+  const testCanvas = document.createElement("canvas");
+  testCanvas.width = 1;
+  testCanvas.height = 1;
+  return testCanvas.toDataURL(mime).startsWith(`data:${mime}`);
+}
+
+function setupExportFormatSupport() {
+  const webpOption = exportMenu.querySelector(
+    '.export-format-option[data-format="webp"]'
+  );
+
+  if (webpOption && !canExportMime("image/webp")) {
+    webpOption.disabled = true;
+
+    if (options.exportFormat === "webp") {
+      options.exportFormat = "png";
+    }
+  }
+}
+
+function updateExportUI() {
+  const labels = { png: "PNG", jpeg: "JPEG", webp: "WebP" };
+
+  if (!isExporting) {
+    exportButton.textContent = `导出 ${labels[options.exportFormat] || "PNG"}`;
+  }
+
+  exportMenuToggle.disabled = exportButton.disabled;
+
+  exportFormatOptions.forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.format === options.exportFormat);
+  });
+
+  const isPng = options.exportFormat === "png";
+  if (exportQualityWrap) exportQualityWrap.hidden = isPng;
+  if (exportNote) exportNote.hidden = options.exportFormat !== "jpeg";
+}
+
+function toggleExportMenu(force) {
+  const open = typeof force === "boolean" ? force : exportMenu.hidden;
+
+  exportMenu.hidden = !open;
+  exportMenuToggle.setAttribute("aria-expanded", String(open));
+}
+
+exportMenuToggle.addEventListener("click", (event) => {
+  event.stopPropagation();
+  toggleExportMenu();
+});
+
+exportFormatOptions.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (btn.disabled) return;
+
+    options.exportFormat = btn.dataset.format;
+    updateExportUI();
+
+    if (options.exportFormat === "png") {
+      clearQualityPreview();
+    } else {
+      scheduleQualityPreview();
+    }
+  });
+});
+
+exportQualityRange.addEventListener("input", () => {
+  options.exportQuality = Number(exportQualityRange.value) / 100;
+  exportQualityValue.textContent = `${exportQualityRange.value}%`;
+  scheduleQualityPreview();
+});
+
+document.addEventListener("click", (event) => {
+  if (exportMenu.hidden) return;
+  if (exportSplit.contains(event.target)) return;
+  toggleExportMenu(false);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !exportMenu.hidden) {
+    toggleExportMenu(false);
+  }
+});
+
 bgAlphaRange.addEventListener("input", () => {
   options.bgAlpha = 1 - Number(bgAlphaRange.value) / 100;
   bgAlphaValue.textContent = `${bgAlphaRange.value}%`;
+  drawCanvas();
+});
+
+imgAlphaRange.addEventListener("input", () => {
+  options.imgAlpha = 1 - Number(imgAlphaRange.value) / 100;
+  imgAlphaValue.textContent = `${imgAlphaRange.value}%`;
   drawCanvas();
 });
 
@@ -741,6 +972,68 @@ function render() {
   }
 }
 
+// ==============================
+// 示例图片
+// ==============================
+
+async function loadExamples() {
+  if (images.length > 0) return;
+  if (exampleUrls.length === 0) return;
+
+  const items = await Promise.all(
+    exampleUrls.map(async (url, index) => {
+      const img = new Image();
+      img.src = url;
+
+      try {
+        await img.decode();
+      } catch {
+        return null;
+      }
+
+      return {
+        id: nextId++,
+        file: { name: `示例 ${index + 1}` },
+        url,
+        img,
+        selected: true,
+        isExample: true,
+      };
+    })
+  );
+
+  const valid = items.filter(Boolean);
+  if (valid.length === 0) return;
+
+  // 加载期间用户可能已经导入真实图片
+  if (images.length > 0) return;
+
+  images = [...valid, ...images];
+  selectedOrderIds = [...valid.map((item) => item.id), ...selectedOrderIds];
+
+  render();
+}
+
+function removeExampleImages() {
+  const exampleIds = new Set(
+    images.filter((image) => image.isExample).map((image) => image.id)
+  );
+
+  if (exampleIds.size === 0) return;
+
+  images = images.filter((image) => {
+    if (!image.isExample) return true;
+
+    if (image.url.startsWith("blob:")) {
+      URL.revokeObjectURL(image.url);
+    }
+
+    return false;
+  });
+
+  selectedOrderIds = selectedOrderIds.filter((id) => !exampleIds.has(id));
+}
+
 function getActiveImages() {
   return selectedOrderIds
     .map((id) => images.find((image) => image.id === id))
@@ -932,6 +1225,8 @@ function drawImageFit(img, x, y, w, h, fit) {
 }
 
 function drawCanvas() {
+  clearQualityPreview();
+
   const activeImages = getActiveImages();
 
   if (activeImages.length === 0) {
@@ -945,6 +1240,7 @@ function drawCanvas() {
         : "没有选中的图片，在管理里点选图片。";
     previewSize.textContent = images.length === 0 ? "等待图片" : "没有选中";
     exportButton.disabled = true;
+    updateExportUI();
 
     const arrows = document.querySelector("#crop-arrows");
     const hintText = document.querySelector("#crop-hint-text");
@@ -989,9 +1285,13 @@ function drawCanvas() {
     ctx.fillRect(0, 0, layout.width, layout.height);
   }
 
+  ctx.globalAlpha = options.imgAlpha;
+
   layout.items.forEach(({ img, x, y, w, h }) => {
     drawImageFit(img, x, y, w, h, options.fit);
   });
+
+  ctx.globalAlpha = 1;
 
   canvas.style.display = "block";
   canvasEmpty.style.display = "none";
@@ -1000,15 +1300,16 @@ function drawCanvas() {
   previewSize.textContent = `${canvas.width} × ${canvas.height} px${scaledNote}`;
 
   exportButton.disabled = isExporting || getActiveImages().length === 0;
+  updateExportUI();
   updatePreviewDisplay();
 }
 
 
 // ==============================
-// 13. 导出 PNG（唯一文件名）
+// 13. 导出 PNG, JPEG 等格式
 // ==============================
 
-function createUniqueFilename() {
+function createUniqueFilename(format = "png") {
   const now = new Date();
   const pad = (n) => String(n).padStart(2, "0");
 
@@ -1027,39 +1328,71 @@ function createUniqueFilename() {
     .slice(2, 6)
     .padEnd(4, "0");
 
-  return `image-stitcher-${stamp}-${random}.png`;
+  const ext = format === "jpeg" ? "jpg" : format;
+
+  return `image-stitcher-${stamp}-${random}.${ext}`;
 }
 
 exportButton.addEventListener("click", () => {
+  toggleExportMenu(false);
+
   if (isExporting) return;
+
+  const format = options.exportFormat;
+  const mimeMap = {
+    png: "image/png",
+    jpeg: "image/jpeg",
+    webp: "image/webp",
+  };
+  const mime = mimeMap[format] || "image/png";
+  const quality = format === "png" ? undefined : options.exportQuality;
 
   isExporting = true;
   exportButton.disabled = true;
-
-  const originalText = exportButton.textContent;
   exportButton.textContent = "导出中…";
 
-  canvas.toBlob((blob) => {
-    isExporting = false;
-    exportButton.disabled = getActiveImages().length === 0;
-    exportButton.textContent = originalText;
+  let exportCanvas = canvas;
+  let tempCanvas = null;
 
-    if (!blob) {
-      alert("导出失败：画布尺寸过大，请减少图片数量或调小尺寸。");
-      return;
-    }
+  // JPEG 不支持透明：用背景色不透明铺底，再画原画布
+  if (format === "jpeg") {
+    tempCanvas = document.createElement("canvas");
+    tempCanvas.width = canvas.width;
+    tempCanvas.height = canvas.height;
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+    const tctx = tempCanvas.getContext("2d");
+    tctx.fillStyle = options.bgColor || "#ffffff";
+    tctx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+    tctx.drawImage(canvas, 0, 0);
 
-    link.href = url;
-    link.download = createUniqueFilename();
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    exportCanvas = tempCanvas;
+  }
 
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, "image/png");
+  exportCanvas.toBlob(
+    (blob) => {
+      isExporting = false;
+      exportButton.disabled = getActiveImages().length === 0;
+      updateExportUI();
+
+      if (!blob) {
+        alert("导出失败：画布尺寸过大，请减少图片数量或调小尺寸。");
+        return;
+      }
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = createUniqueFilename(format);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    mime,
+    quality
+  );
 });
 
 
@@ -1168,6 +1501,11 @@ function updatePreviewDisplay() {
 
   canvas.style.width = `${finalW}px`;
   canvas.style.height = `${finalH}px`;
+
+  if (qualityPreview) {
+    qualityPreview.style.width = `${finalW}px`;
+    qualityPreview.style.height = `${finalH}px`;
+  }
 
   // 裁剪指示：只有显示尺寸超出容器时才出现
   const cropX = finalW > availW + 1;
@@ -1613,3 +1951,12 @@ canvasContainer.addEventListener("touchcancel", endPull);
 
 syncSettingsUI();
 render();
+
+loadExamples();
+
+if (window.location.protocol === "file:") {
+  const offlineDownloadLink = document.querySelector("#offline-download-link");
+  if (offlineDownloadLink) {
+    offlineDownloadLink.hidden = true;
+  }
+}
