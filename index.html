@@ -8,37 +8,62 @@
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body data-mode="horizontal">
-  <a
-    id="offline-download-link"
-    class="download-link"
-    href="/download/image-stitcher-offline.html"
-    download="image-stitcher-offline.html"
-    title="下载单文件离线版"
-  >
-    <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-      <path
-        d="M12 3v11m0 0-4-4m4 4 4-4M5 19h14"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-    </svg>
-    <span>下载工具</span>
-  </a>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换主题">🖥️</button>
-  
-    <header class="header">
-    <h1>Image Stitcher</h1>
-    <p>简单、快速的图片拼接工具</p>
+  <div class="top-actions">
+    <a
+      id="offline-download-link"
+      class="download-link"
+      href="/download/image-stitcher-offline.html"
+      download="image-stitcher-offline.html"
+      title="下载单文件离线版"
+      data-i18n-title="download_title"
+    >
+      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+        <path
+          d="M12 3v11m0 0-4-4m4 4 4-4M5 19h14"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      <span data-i18n="download">下载工具</span>
+    </a>
+
+    <button
+      id="lang-toggle"
+      class="lang-toggle"
+      type="button"
+      aria-label="切换语言"
+      title="切换语言"
+      data-i18n-aria="lang_toggle_title"
+      data-i18n-title="lang_toggle_title"
+    >
+      <span id="lang-toggle-text">EN</span>
+    </button>
+
+    <button
+      id="theme-toggle"
+      class="theme-toggle"
+      type="button"
+      aria-label="切换主题"
+      data-i18n-aria="theme_aria"
+    >
+      🖥️
+    </button>
+  </div>
+
+  <header class="header">
+    <h1 data-i18n="title">Image Stitcher</h1>
+    <p data-i18n="subtitle">简单、快速的图片拼接工具</p>
   </header>
 
   <main class="workspace">
     <aside class="panel strip-panel">
       <div class="section-heading">
-        <h2>图片</h2>
+        <h2 data-i18n="images">图片</h2>
         <span id="image-count">0 张</span>
       </div>
 
@@ -50,26 +75,26 @@
         hidden
       >
 
-      <button id="upload-button" class="primary-button upload-button" type="button">
+      <button id="upload-button" class="primary-button upload-button" type="button" data-i18n="add_images">
         + 添加图片
       </button>
 
       <div class="strip-actions">
-        <button id="manage-button" type="button">管理</button>
-        <button id="clear-all-button" class="danger-ghost" type="button">清空</button>
+        <button id="manage-button" type="button" data-i18n="manage">管理</button>
+        <button id="clear-all-button" class="danger-ghost" type="button" data-i18n="clear">清空</button>
       </div>
 
-      <p class="strip-hint">拖拽缩略图可排序</p>
+      <p class="strip-hint" data-i18n="drag_hint">拖拽缩略图可排序</p>
 
       <div id="image-list" class="image-strip">
-        <p class="empty-message">还没有图片</p>
+        <p class="empty-message" data-i18n="empty_images">还没有图片</p>
       </div>
     </aside>
 
     <section class="panel preview-panel">
       <div class="preview-toolbar">
         <div class="preview-title">
-          <h2>预览</h2>
+          <h2 data-i18n="preview">预览</h2>
           <span id="preview-size">等待图片</span>
         </div>
         <div class="export-split" id="export-split">
@@ -84,6 +109,7 @@
             aria-haspopup="true"
             aria-expanded="false"
             disabled
+            data-i18n-aria="export_options"
           >
             <svg class="export-chevron" viewBox="0 0 12 8" width="12" height="8" aria-hidden="true">
               <path
@@ -98,7 +124,7 @@
           </button>
 
           <div id="export-menu" class="export-menu" hidden>
-            <div class="export-menu-title">导出格式</div>
+            <div class="export-menu-title" data-i18n="export_format">导出格式</div>
 
             <div class="export-format-list">
               <button type="button" class="export-format-option" data-format="png">PNG</button>
@@ -107,12 +133,12 @@
             </div>
 
             <label class="export-quality" id="export-quality-wrap">
-              <span>质量</span>
+              <span data-i18n="quality">质量</span>
               <input id="export-quality" type="range" min="50" max="100" value="92">
               <output id="export-quality-value">92%</output>
             </label>
 
-            <p id="export-note" class="export-note" hidden>
+            <p id="export-note" class="export-note" hidden data-i18n="jpeg_note">
               JPEG 不支持透明，透明区域会用背景色铺底。
             </p>
           </div>
@@ -122,7 +148,7 @@
       <div class="canvas-container">
         <canvas id="preview-canvas"></canvas>
         <img id="quality-preview" class="quality-preview" alt="">
-        <p id="canvas-empty" class="empty-message">
+        <p id="canvas-empty" class="empty-message" data-i18n="empty_preview">
           添加图片后，这里会显示拼接结果。
         </p>
         <div id="crop-arrows" class="crop-arrows" aria-hidden="true">
@@ -131,174 +157,202 @@
           <span class="crop-arrow crop-arrow-left">←</span>
           <span class="crop-arrow crop-arrow-right">→</span>
         </div>
-        <p id="crop-hint-text" class="crop-hint-text" hidden>点击查看完整预览图</p>
+        <p id="crop-hint-text" class="crop-hint-text" hidden data-i18n="crop_hint">点击查看完整预览图</p>
         <div id="pull-indicator" class="pull-indicator" aria-hidden="true">
           <span class="pull-icon">↓</span>
-          <span id="pull-text">下拉复位预览</span>
+          <span id="pull-text" data-i18n="pull_hint">下拉复位预览</span>
         </div>
       </div>
     </section>
 
     <aside class="panel settings-panel">
       <div class="settings-group">
-        <h3 class="settings-title">布局</h3>
+        <h3 class="settings-title" data-i18n="layout">布局</h3>
         <div class="settings-body">
           <div class="layout-options">
-            <button class="layout-button active" data-mode="horizontal" type="button">横向</button>
-            <button class="layout-button" data-mode="vertical" type="button">纵向</button>
-            <button class="layout-button" data-mode="grid" type="button">网格</button>
+            <button class="layout-button active" data-mode="horizontal" type="button" data-i18n="horizontal">横向</button>
+            <button class="layout-button" data-mode="vertical" type="button" data-i18n="vertical">纵向</button>
+            <button class="layout-button" data-mode="grid" type="button" data-i18n="grid">网格</button>
           </div>
 
           <label class="setting">
-            <span>间距</span>
+            <span data-i18n="gap">间距</span>
             <input id="gap-range" type="range" min="0" max="80" value="0">
             <output id="gap-value">0 px</output>
           </label>
 
           <label class="setting base-only">
-            <span>基准边长</span>
+            <span data-i18n="base_size">基准边长</span>
             <input id="base-size" type="number" min="100" max="4000" step="10" value="800">
             <output>px</output>
           </label>
 
           <label class="setting grid-only">
-            <span>网格列数</span>
+            <span data-i18n="grid_columns">网格列数</span>
             <input id="grid-columns" type="number" min="1" max="10" value="3">
-            <output>列</output>
+            <output data-i18n="unit_cols">列</output>
           </label>
 
           <label class="setting grid-only">
-            <span>格子尺寸</span>
-            <input id="cell-size" type="number" min="80" max="2000" step="10" value="400">
+            <span data-i18n="cell_width">宽度</span>
+            <input id="cell-width" type="number" min="80" max="2000" step="10" value="400">
+            <output>px</output>
+          </label>
+
+          <label class="setting grid-only">
+            <span data-i18n="cell_height">高度</span>
+            <input id="cell-height" type="number" min="80" max="2000" step="10" value="400">
             <output>px</output>
           </label>
         </div>
       </div>
 
       <div class="settings-group">
-        <h3 class="settings-title">外观</h3>
+        <h3 class="settings-title" data-i18n="appearance">外观</h3>
         <div class="settings-body">
           <label class="setting">
-            <span>比例</span>
+            <span data-i18n="ratio">比例</span>
             <select id="ratio-select">
-              <option value="original">原比例</option>
-              <option value="1:1">1:1</option>
-              <option value="4:3">4:3</option>
-              <option value="3:4">3:4</option>
-              <option value="16:9">16:9</option>
-              <option value="9:16">9:16</option>
+              <option value="original" data-i18n="ratio_original">原比例</option>
+              <option value="1:1" data-i18n="ratio_1_1">1:1</option>
             </select>
           </label>
 
+          <div id="custom-ratio-row" class="setting custom-ratio-row" hidden>
+            <span data-i18n="custom_ratio_label">自定义比例（宽 : 高）</span>
+            <div class="custom-ratio-inputs">
+              <input id="custom-ratio-w" type="number" min="0.1" max="100" step="0.1" value="16">
+              <span>:</span>
+              <input id="custom-ratio-h" type="number" min="0.1" max="100" step="0.1" value="9">
+            </div>
+          </div>
+
           <label class="setting">
-            <span>适配方式</span>
+            <span data-i18n="fit">适配方式</span>
             <select id="fit-select">
-              <option value="contain">适应（完整显示）</option>
-              <option value="stretch">拉伸</option>
-              <option value="cover">填充（裁剪）</option>
+              <option value="contain" data-i18n="fit_contain">适应（完整显示）</option>
+              <option value="stretch" data-i18n="fit_stretch">拉伸</option>
+              <option value="cover" data-i18n="fit_cover">填充（裁剪）</option>
             </select>
           </label>
 
           <label class="setting">
-            <span>背景色</span>
+            <span data-i18n="bg_color">背景色</span>
             <input id="bg-color" type="color" value="#ffffff">
           </label>
 
           <label class="setting">
-            <span>背景透明度</span>
+            <span data-i18n="bg_alpha">背景透明度</span>
             <input id="bg-alpha" type="range" min="0" max="100" value="0">
             <output id="bg-alpha-value">0%</output>
           </label>
 
           <label class="setting">
-            <span>图片透明度</span>
+            <span data-i18n="img_alpha">图片透明度</span>
             <input id="img-alpha" type="range" min="0" max="100" value="0">
             <output id="img-alpha-value">0%</output>
           </label>
-          
+
           <label class="setting setting-inline">
             <input id="clear-confirm-enabled" type="checkbox" checked>
-            <span>清空全部时提醒</span>
+            <span data-i18n="clear_confirm_setting">清空全部时提醒</span>
           </label>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <h3 class="settings-title" data-i18n="cache">记忆缓存</h3>
+        <div class="settings-body">
+          <label class="setting setting-inline">
+            <input id="persist-enabled" type="checkbox">
+            <span data-i18n="persist_setting">记住上次图片和设置</span>
+          </label>
+          <p class="setting-note" data-i18n="persist_note">
+            开启后仅保存在本地，关闭后自动清除缓存
+          </p>
         </div>
       </div>
     </aside>
   </main>
 
-  <footer>
+  <footer data-i18n="footer">
     图片在本地浏览器处理，不会上传到服务器。
   </footer>
 
   <dialog id="picker-dialog" class="picker-dialog">
     <div class="picker-header">
       <div>
-        <h2>选择图片</h2>
+        <h2 data-i18n="picker_title">选择图片</h2>
         <p id="picker-count">已选择 0 张</p>
       </div>
       <button id="picker-close" class="icon-button" type="button">✕</button>
     </div>
 
     <div class="picker-toolbar">
-      <button id="select-all" type="button">全选</button>
-      <button id="picker-clear" type="button">清空选择</button>
-      <span>点击图片选择，Ctrl / Shift 多选</span>
+      <button id="select-all" type="button" data-i18n="select_all">全选</button>
+      <button id="picker-clear" type="button" data-i18n="picker_clear">清空选择</button>
+      <span data-i18n="picker_hint">点击图片选择排序，Ctrl / Shift 多选</span>
     </div>
 
     <div id="picker-grid" class="picker-grid"></div>
 
     <div class="picker-footer">
-      <button id="picker-cancel" type="button">取消</button>
-      <button id="picker-confirm" class="primary-button" type="button">
+      <button id="picker-cancel" type="button" data-i18n="cancel">取消</button>
+      <button id="picker-confirm" class="primary-button" type="button" data-i18n="confirm_select">
         确认选择
       </button>
     </div>
   </dialog>
-  
+
   <dialog id="lightbox" class="lightbox">
     <div class="lightbox-toolbar">
-      <span id="lightbox-title">预览</span>
+      <span id="lightbox-title" data-i18n="preview_default">预览</span>
       <div class="lightbox-actions">
-        <button id="lightbox-fit" type="button">适应窗口</button>
-        <button id="lightbox-actual" type="button">原始尺寸</button>
+        <button id="lightbox-fit" type="button" data-i18n="lightbox_fit">适应窗口</button>
+        <button id="lightbox-actual" type="button" data-i18n="lightbox_actual">原始尺寸</button>
         <button id="lightbox-close" type="button">✕</button>
       </div>
     </div>
     <div id="lightbox-stage" class="lightbox-stage">
       <img id="lightbox-img" alt="">
+      <div id="lightbox-loading" class="lightbox-loading" hidden>
+        <span class="lightbox-spinner"></span>
+        <span data-i18n="generating">生成中…</span>
+      </div>
     </div>
   </dialog>
 
   <dialog id="manage-dialog" class="picker-dialog manage-dialog">
     <div class="picker-header">
       <div>
-        <h2>图片管理</h2>
+        <h2 data-i18n="manage_title">图片管理</h2>
         <p id="manage-count">共 0 张</p>
       </div>
       <button id="manage-close" class="icon-button" type="button">✕</button>
     </div>
 
-    <p class="manage-hint">这里会暂存所有图片</p>
-    
+    <p class="manage-hint" data-i18n="manage_hint">这里会暂存所有图片</p>
+
     <div id="manage-grid" class="manage-grid"></div>
 
     <div class="picker-footer manage-footer">
-      <button id="manage-clear" class="danger-button" type="button">清空全部</button>
-      <button id="manage-done" class="primary-button" type="button">完成</button>
+      <button id="manage-clear" class="danger-button" type="button" data-i18n="clear_all">清空全部</button>
+      <button id="manage-done" class="primary-button" type="button" data-i18n="done">完成</button>
     </div>
   </dialog>
 
   <dialog id="clear-confirm-dialog" class="confirm-dialog">
-    <h2>清空全部图片？</h2>
+    <h2 data-i18n="clear_confirm_title">清空全部图片？</h2>
     <p id="clear-confirm-text">将移除 0 张图片，操作不可撤销。</p>
 
     <label class="confirm-check">
       <input id="clear-confirm-skip" type="checkbox">
-      <span>不再提醒</span>
+      <span data-i18n="no_more_remind">不再提醒</span>
     </label>
 
     <div class="confirm-actions">
-      <button id="clear-confirm-cancel" type="button">取消</button>
-      <button id="clear-confirm-ok" class="danger-button" type="button">确认清空</button>
+      <button id="clear-confirm-cancel" type="button" data-i18n="cancel">取消</button>
+      <button id="clear-confirm-ok" class="danger-button" type="button" data-i18n="confirm_clear">确认清空</button>
     </div>
   </dialog>
 

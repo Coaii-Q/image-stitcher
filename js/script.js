@@ -25,14 +25,24 @@ const clearConfirmSkip = document.querySelector("#clear-confirm-skip");
 const clearConfirmCancel = document.querySelector("#clear-confirm-cancel");
 const clearConfirmOk = document.querySelector("#clear-confirm-ok");
 const clearConfirmEnabled = document.querySelector("#clear-confirm-enabled");
+const persistEnabledInput = document.querySelector("#persist-enabled");
+const langToggle = document.querySelector("#lang-toggle");
+const langToggleText = document.querySelector("#lang-toggle-text");
+// Toast / 灯箱 loading
+const toastEl = document.querySelector("#toast");
+const lightboxLoading = document.querySelector("#lightbox-loading");
 
 // 设置控件
 const gapRange = document.querySelector("#gap-range");
 const gapValue = document.querySelector("#gap-value");
 const baseSizeInput = document.querySelector("#base-size");
-const cellSizeInput = document.querySelector("#cell-size");
+const cellWidthInput = document.querySelector("#cell-width");
+const cellHeightInput = document.querySelector("#cell-height");
 const gridColumnsInput = document.querySelector("#grid-columns");
 const ratioSelect = document.querySelector("#ratio-select");
+const customRatioRow = document.querySelector("#custom-ratio-row");
+const customRatioWInput = document.querySelector("#custom-ratio-w");
+const customRatioHInput = document.querySelector("#custom-ratio-h");
 const fitSelect = document.querySelector("#fit-select");
 const bgColorInput = document.querySelector("#bg-color");
 const bgAlphaRange = document.querySelector("#bg-alpha");
@@ -58,6 +68,313 @@ const pickerConfirm = document.querySelector("#picker-confirm");
 const selectAllButton = document.querySelector("#select-all");
 const pickerClearButton = document.querySelector("#picker-clear");
 
+// ==============================
+// 多语言
+// ==============================
+
+const LANG_KEY = "image-stitcher-lang";
+
+const I18N = {
+  zh: {
+    title: "Image Stitcher",
+    subtitle: "简单、快速的图片拼接工具",
+    download: "下载工具",
+    download_title: "下载单文件离线版",
+    theme_aria: "切换主题",
+    lang_toggle_title: "切换语言",
+
+    images: "图片",
+    add_images: "+ 添加图片",
+    manage: "管理",
+    clear: "清空",
+    drag_hint: "拖拽缩略图可排序",
+    empty_images: "还没有图片",
+
+    preview: "预览",
+    waiting: "等待图片",
+    export_options: "导出选项",
+    export_format: "导出格式",
+    quality: "质量",
+    jpeg_note: "JPEG 不支持透明，透明区域会用背景色铺底。",
+    empty_preview: "添加图片后，这里会显示拼接结果。",
+    crop_hint: "点击查看完整预览图",
+    pull_hint: "下拉复位预览",
+    pull_release: "松开复位预览",
+    pull_done: "预览已复位",
+
+    layout: "布局",
+    horizontal: "横向",
+    vertical: "纵向",
+    grid: "网格",
+    gap: "间距",
+    base_size: "基准边长",
+    grid_columns: "网格列数",
+    unit_cols: "列",
+    cell_width: "宽度",
+    cell_height: "高度",
+
+    appearance: "外观",
+    ratio: "比例",
+    ratio_original: "原比例",
+    ratio_1_1: "1:1",
+    ratio_3_4: "3:4",
+    ratio_4_3: "4:3",
+    ratio_9_16: "9:16",
+    ratio_16_9: "16:9",
+    ratio_custom: "自定义",
+    custom_ratio_label: "自定义比例（宽 : 高）",
+
+    fit: "适配方式",
+    fit_contain: "适应（完整显示）",
+    fit_stretch: "拉伸",
+    fit_cover: "填充（裁剪）",
+
+    bg_color: "背景色",
+    bg_alpha: "背景透明度",
+    img_alpha: "图片透明度",
+    clear_confirm_setting: "清空全部时提醒",
+
+    cache: "记忆缓存",
+    persist_setting: "记住上次图片和设置",
+    persist_note: "开启后仅保存在本地，关闭后自动清除缓存",
+
+    footer: "图片在本地浏览器处理，不会上传到服务器。",
+
+    picker_title: "选择图片",
+    picker_selected_count: "已选择 {n} 张",
+    select_all: "全选",
+    picker_clear: "清空选择",
+    picker_hint: "点击图片选择排序，Ctrl / Shift 多选",
+    cancel: "取消",
+    confirm_select: "确认选择",
+
+    lightbox_fit: "适应窗口",
+    lightbox_actual: "原始尺寸",
+    generating: "生成中…",
+    preview_default: "预览",
+    preview_title: "拼接结果预览",
+
+    manage_title: "图片管理",
+    manage_hint: "这里会暂存所有图片",
+    clear_all: "清空全部",
+    done: "完成",
+    manage_count_all: "共 {n} 张",
+    manage_count_partial: "共 {n} 张 · 已选 {m} 张",
+
+    clear_confirm_title: "清空全部图片？",
+    clear_confirm_text_n: "将移除 {n} 张图片，操作不可撤销。",
+    no_more_remind: "不再提醒",
+    confirm_clear: "确认清空",
+
+    reading: "读取中…",
+    failed_files: "有 {n} 个文件无法读取，已跳过",
+    count_n: "{n} 张",
+    count_partial: "{a} / {b} 张",
+    no_selected_images: "没有选中的图片",
+    no_selected_preview: "没有选中的图片，在管理里点选图片。",
+    no_selected_size: "没有选中",
+    scaled_note: "（已自动缩小）",
+
+    exporting: "导出中…",
+    export_button: "导出 {fmt}",
+    export_fail: "导出失败：画布尺寸过大，请减少图片数量或调小尺寸",
+    preview_fail: "生成预览失败：画布尺寸过大",
+
+    theme_auto: "跟随系统",
+    theme_light: "浅色",
+    theme_dark: "深色",
+    theme_title: "主题：{name}",
+    theme_current_dark: "（当前深色）",
+    theme_current_light: "（当前浅色）",
+
+    sample_name: "示例 {n}",
+  },
+  en: {
+    title: "Image Stitcher",
+    subtitle: "Simple, fast image stitching tool",
+    download: "Download App",
+    download_title: "Download single-file offline version",
+    theme_aria: "Toggle theme",
+    lang_toggle_title: "Switch language",
+
+    images: "Images",
+    add_images: "+ Add Images",
+    manage: "Manage",
+    clear: "Clear",
+    drag_hint: "Drag thumbnails to reorder",
+    empty_images: "No images yet",
+
+    preview: "Preview",
+    waiting: "Waiting for images",
+    export_options: "Export options",
+    export_format: "Export format",
+    quality: "Quality",
+    jpeg_note: "JPEG does not support transparency; transparent areas will be filled with the background color.",
+    empty_preview: "Stitched result will appear here after adding images.",
+    crop_hint: "Click to view full preview",
+    pull_hint: "Pull down to reset preview",
+    pull_release: "Release to reset preview",
+    pull_done: "Preview reset",
+
+    layout: "Layout",
+    horizontal: "Horizontal",
+    vertical: "Vertical",
+    grid: "Grid",
+    gap: "Gap",
+    base_size: "Base Size",
+    grid_columns: "Grid Columns",
+    unit_cols: "cols",
+    cell_width: "Width",
+    cell_height: "Height",
+
+    appearance: "Appearance",
+    ratio: "Ratio",
+    ratio_original: "Original",
+    ratio_1_1: "1:1",
+    ratio_3_4: "3:4",
+    ratio_4_3: "4:3",
+    ratio_9_16: "9:16",
+    ratio_16_9: "16:9",
+    ratio_custom: "Custom",
+    custom_ratio_label: "Custom ratio (W : H)",
+
+    fit: "Fit",
+    fit_contain: "Contain (Full image)",
+    fit_stretch: "Stretch",
+    fit_cover: "Cover (Crop)",
+
+    bg_color: "Background",
+    bg_alpha: "BG Transparency",
+    img_alpha: "Image Transparency",
+    clear_confirm_setting: "Confirm before clearing",
+
+    cache: "Memory Cache",
+    persist_setting: "Remember images and settings",
+    persist_note: "Stored locally only. Cleared when turned off.",
+
+    footer: "Images are processed locally in your browser and never uploaded.",
+
+    picker_title: "Select Images",
+    picker_selected_count: "{n} selected",
+    select_all: "Select All",
+    picker_clear: "Clear Selection",
+    picker_hint: "Click to select & order, Ctrl / Shift for multi-select",
+    cancel: "Cancel",
+    confirm_select: "Confirm",
+
+    lightbox_fit: "Fit to Window",
+    lightbox_actual: "Actual Size",
+    generating: "Generating...",
+    preview_default: "Preview",
+    preview_title: "Stitched Preview",
+
+    manage_title: "Manage Images",
+    manage_hint: "All imported images are shown here",
+    clear_all: "Clear All",
+    done: "Done",
+    manage_count_all: "{n} total",
+    manage_count_partial: "{n} total · {m} selected",
+
+    clear_confirm_title: "Clear all images?",
+    clear_confirm_text_n: "This will remove {n} image(s). This cannot be undone.",
+    no_more_remind: "Don't ask again",
+    confirm_clear: "Confirm Clear",
+
+    reading: "Reading...",
+    failed_files: "{n} file(s) could not be read and were skipped",
+    count_n: "{n} image(s)",
+    count_partial: "{a} / {b}",
+    no_selected_images: "No images selected",
+    no_selected_preview: "No images selected. Pick images in Manage.",
+    no_selected_size: "None selected",
+    scaled_note: " (auto-scaled)",
+
+    exporting: "Exporting...",
+    export_button: "Export {fmt}",
+    export_fail: "Export failed: canvas is too large. Reduce image count or dimensions.",
+    preview_fail: "Preview failed: canvas is too large.",
+
+    theme_auto: "System",
+    theme_light: "Light",
+    theme_dark: "Dark",
+    theme_title: "Theme: {name}",
+    theme_current_dark: " (currently dark)",
+    theme_current_light: " (currently light)",
+
+    sample_name: "Sample {n}",
+  },
+};
+
+function getInitialLang() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved === "zh" || saved === "en") return saved;
+  } catch {
+    // 忽略
+  }
+
+  const browserLang = (navigator.language || "").toLowerCase();
+  return browserLang.startsWith("zh") ? "zh" : "en";
+}
+
+let currentLang = getInitialLang();
+
+function t(key, params) {
+  const dict = I18N[currentLang] || I18N.zh;
+  let text = dict[key] ?? I18N.zh[key] ?? key;
+
+  if (params) {
+    for (const [name, value] of Object.entries(params)) {
+      text = text.replaceAll(`{${name}}`, String(value));
+    }
+  }
+
+  return text;
+}
+
+function applyLanguage() {
+  document.documentElement.lang = currentLang === "zh" ? "zh-CN" : "en";
+  document.title = t("title");
+
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+    el.title = t(el.dataset.i18nTitle);
+  });
+
+  document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
+    el.setAttribute("aria-label", t(el.dataset.i18nAria));
+  });
+
+  if (langToggleText) {
+    langToggleText.textContent = currentLang === "zh" ? "EN" : "中";
+  }
+
+  updateRatioOptions();
+  updateExportUI();
+  applyTheme();
+  render();
+
+  if (pickerDialog.open) renderPicker();
+  if (manageDialog.open) renderManage();
+}
+
+if (langToggle) {
+  langToggle.addEventListener("click", () => {
+    currentLang = currentLang === "zh" ? "en" : "zh";
+
+    try {
+      localStorage.setItem(LANG_KEY, currentLang);
+    } catch {
+      // 忽略
+    }
+
+    applyLanguage();
+  });
+}
+
 // 正式导入的图片
 let images = [];
 let selectedOrderIds = [];
@@ -80,6 +397,25 @@ let lastClickedIndex = null;
 // 拖拽排序
 let dragId = null;
 
+// 触摸拖拽排序
+const touchDrag = {
+  pendingId: null,
+  pendingItem: null,
+  touchId: null,
+  timer: null,
+  active: false,
+  dragId: null,
+  sourceItem: null,
+  ghost: null,
+  placeholder: null,
+  offsetX: 0,
+  offsetY: 0,
+  startX: 0,
+  startY: 0,
+};
+
+let suppressImageListClickUntil = 0;
+
 // 导出状态
 let isExporting = false;
 
@@ -87,9 +423,12 @@ let isExporting = false;
 const options = {
   gap: 0,
   baseSize: 800,
-  cellSize: 400,
+  cellWidth: 400,
+  cellHeight: 400,
   gridColumns: 3,
   ratio: "original",
+  customRatioW: 16,
+  customRatioH: 9,
   fit: "contain",
   bgColor: "#ffffff",
   bgAlpha: 1,
@@ -102,6 +441,39 @@ const options = {
 const MAX_CANVAS_SIDE = 16384;
 const MAX_CANVAS_AREA = 64_000_000;
 
+// ==============================
+// 0. Toast 通知
+// ==============================
+
+let toastTimer = null;
+
+function showToast(message, duration = 3000) {
+  if (!toastEl) return;
+
+  toastEl.textContent = message;
+  toastEl.classList.add("visible");
+
+  if (toastTimer) clearTimeout(toastTimer);
+
+  toastTimer = setTimeout(() => {
+    hideToast();
+  }, duration);
+}
+
+function hideToast() {
+  if (!toastEl) return;
+
+  toastEl.classList.remove("visible");
+
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+}
+
+if (toastEl) {
+  toastEl.addEventListener("click", hideToast);
+}
 
 // ==============================
 // 1. 打开系统文件选择器
@@ -128,13 +500,15 @@ fileInput.addEventListener("change", async (event) => {
   lastClickedIndex = null;
 
   uploadButton.disabled = true;
-  const originalText = uploadButton.textContent;
-  uploadButton.textContent = "读取中…";
+  uploadButton.textContent = t("reading");
 
   try {
+    let failedCount = 0;
+
     const results = await Promise.all(
       files.map(async (file) => {
         if (!file.type.startsWith("image/")) {
+          failedCount += 1;
           return null;
         }
 
@@ -148,6 +522,7 @@ fileInput.addEventListener("change", async (event) => {
           return { file, url, img };
         } catch {
           URL.revokeObjectURL(url);
+          failedCount += 1;
           return null;
         }
       })
@@ -156,13 +531,17 @@ fileInput.addEventListener("change", async (event) => {
     candidates = results.filter(Boolean);
     selectionOrder = candidates.map((_, index) => index);
 
+    if (failedCount > 0) {
+      showToast(t("failed_files", { n: failedCount }), 3500);
+    }
+
     if (candidates.length === 0) return;
 
     renderPicker();
     pickerDialog.showModal();
   } finally {
     uploadButton.disabled = false;
-    uploadButton.textContent = originalText;
+    uploadButton.textContent = t("add_images");
   }
 });
 
@@ -174,7 +553,9 @@ fileInput.addEventListener("change", async (event) => {
 function renderPicker() {
   pickerGrid.innerHTML = "";
 
-  pickerCount.textContent = `已选择 ${selectionOrder.length} 张`;
+  pickerCount.textContent = t("picker_selected_count", {
+    n: selectionOrder.length,
+  });
   pickerConfirm.disabled = selectionOrder.length === 0;
 
   candidates.forEach((candidate, index) => {
@@ -342,10 +723,79 @@ layoutButtons.forEach((button) => {
       item.classList.toggle("active", item === button);
     });
 
+    updateRatioOptions();
     drawCanvas();
+    schedulePersistSave();
   });
 });
 
+// ==============================
+// 比例选项（按布局模式）
+// ==============================
+
+const RATIO_OPTIONS_BY_MODE = {
+  horizontal: [
+    ["original", "ratio_original"],
+    ["1:1", "ratio_1_1"],
+    ["3:4", "ratio_3_4"],
+    ["9:16", "ratio_9_16"],
+    ["custom", "ratio_custom"],
+  ],
+  vertical: [
+    ["original", "ratio_original"],
+    ["1:1", "ratio_1_1"],
+    ["4:3", "ratio_4_3"],
+    ["16:9", "ratio_16_9"],
+    ["custom", "ratio_custom"],
+  ],
+  grid: [
+    ["original", "ratio_original"],
+    ["1:1", "ratio_1_1"],
+    ["4:3", "ratio_4_3"],
+    ["3:4", "ratio_3_4"],
+    ["16:9", "ratio_16_9"],
+    ["9:16", "ratio_9_16"],
+    ["custom", "ratio_custom"],
+  ],
+};
+
+function updateCustomRatioRow() {
+  const isCustom = options.ratio === "custom";
+
+  if (customRatioRow) {
+    customRatioRow.hidden = !isCustom;
+  }
+
+  if (customRatioWInput) {
+    customRatioWInput.value = options.customRatioW;
+  }
+
+  if (customRatioHInput) {
+    customRatioHInput.value = options.customRatioH;
+  }
+}
+
+function updateRatioOptions() {
+  const list =
+    RATIO_OPTIONS_BY_MODE[mode] || RATIO_OPTIONS_BY_MODE.horizontal;
+  const allowed = list.map(([value]) => value);
+
+  if (!allowed.includes(options.ratio)) {
+    options.ratio = "original";
+  }
+
+  ratioSelect.innerHTML = "";
+
+  list.forEach(([value, labelKey]) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = t(labelKey);
+    ratioSelect.appendChild(option);
+  });
+
+  ratioSelect.value = options.ratio;
+  updateCustomRatioRow();
+}
 
 // ==============================
 // 9. 设置控件
@@ -358,10 +808,11 @@ function syncSettingsUI() {
   gapValue.textContent = `${options.gap} px`;
 
   baseSizeInput.value = options.baseSize;
-  cellSizeInput.value = options.cellSize;
+  cellWidthInput.value = options.cellWidth;
+  cellHeightInput.value = options.cellHeight;
   gridColumnsInput.value = options.gridColumns;
 
-  ratioSelect.value = options.ratio;
+  updateRatioOptions();
   fitSelect.value = options.fit;
 
   bgColorInput.value = options.bgColor;
@@ -375,6 +826,7 @@ function syncSettingsUI() {
   exportQualityValue.textContent = `${exportQualityRange.value}%`;
 
   clearConfirmEnabled.checked = isClearConfirmEnabled();
+  persistEnabledInput.checked = isPersistEnabled();
 
   setupExportFormatSupport();
   updateExportUI();
@@ -400,18 +852,32 @@ baseSizeInput.addEventListener("change", () => {
   baseSizeInput.value = options.baseSize;
 });
 
-cellSizeInput.addEventListener("input", () => {
-  if (cellSizeInput.value === "") return;
+cellWidthInput.addEventListener("input", () => {
+  if (cellWidthInput.value === "") return;
 
-  const value = Number(cellSizeInput.value);
+  const value = Number(cellWidthInput.value);
   if (!Number.isFinite(value)) return;
 
-  options.cellSize = Math.min(2000, Math.max(80, value));
+  options.cellWidth = Math.min(2000, Math.max(80, value));
   drawCanvas();
 });
 
-cellSizeInput.addEventListener("change", () => {
-  cellSizeInput.value = options.cellSize;
+cellWidthInput.addEventListener("change", () => {
+  cellWidthInput.value = options.cellWidth;
+});
+
+cellHeightInput.addEventListener("input", () => {
+  if (cellHeightInput.value === "") return;
+
+  const value = Number(cellHeightInput.value);
+  if (!Number.isFinite(value)) return;
+
+  options.cellHeight = Math.min(2000, Math.max(80, value));
+  drawCanvas();
+});
+
+cellHeightInput.addEventListener("change", () => {
+  cellHeightInput.value = options.cellHeight;
 });
 
 gridColumnsInput.addEventListener("input", () => {
@@ -428,15 +894,70 @@ gridColumnsInput.addEventListener("change", () => {
   gridColumnsInput.value = options.gridColumns;
 });
 
+function updateGridCellHeightFromRatio() {
+  if (mode !== "grid" || options.ratio === "original") return;
+
+  const ratio = parseRatio(options.ratio);
+  if (!ratio) return;
+
+  options.cellHeight = Math.min(
+    2000,
+    Math.max(80, Math.round(options.cellWidth / ratio))
+  );
+
+  if (cellHeightInput) {
+    cellHeightInput.value = options.cellHeight;
+  }
+}
+
 ratioSelect.addEventListener("change", () => {
   options.ratio = ratioSelect.value;
+  updateCustomRatioRow();
+  updateGridCellHeightFromRatio();
   drawCanvas();
+  schedulePersistSave();
 });
 
 fitSelect.addEventListener("change", () => {
   options.fit = fitSelect.value;
   drawCanvas();
 });
+
+if (customRatioWInput) {
+  customRatioWInput.addEventListener("input", () => {
+    if (customRatioWInput.value === "") return;
+
+    const value = Number(customRatioWInput.value);
+    if (!Number.isFinite(value)) return;
+
+    options.customRatioW = Math.min(100, Math.max(0.1, value));
+    updateGridCellHeightFromRatio();
+    drawCanvas();
+    schedulePersistSave();
+  });
+
+  customRatioWInput.addEventListener("change", () => {
+    customRatioWInput.value = options.customRatioW;
+  });
+}
+
+if (customRatioHInput) {
+  customRatioHInput.addEventListener("input", () => {
+    if (customRatioHInput.value === "") return;
+
+    const value = Number(customRatioHInput.value);
+    if (!Number.isFinite(value)) return;
+
+    options.customRatioH = Math.min(100, Math.max(0.1, value));
+    updateGridCellHeightFromRatio();
+    drawCanvas();
+    schedulePersistSave();
+  });
+
+  customRatioHInput.addEventListener("change", () => {
+    customRatioHInput.value = options.customRatioH;
+  });
+}
 
 bgColorInput.addEventListener("input", () => {
   options.bgColor = bgColorInput.value;
@@ -574,7 +1095,9 @@ function updateExportUI() {
   const labels = { png: "PNG", jpeg: "JPEG", webp: "WebP" };
 
   if (!isExporting) {
-    exportButton.textContent = `导出 ${labels[options.exportFormat] || "PNG"}`;
+    exportButton.textContent = t("export_button", {
+      fmt: labels[options.exportFormat] || "PNG",
+    });
   }
 
   exportMenuToggle.disabled = exportButton.disabled;
@@ -606,6 +1129,7 @@ exportFormatOptions.forEach((btn) => {
 
     options.exportFormat = btn.dataset.format;
     updateExportUI();
+    schedulePersistSave();
 
     if (options.exportFormat === "png") {
       clearQualityPreview();
@@ -619,6 +1143,7 @@ exportQualityRange.addEventListener("input", () => {
   options.exportQuality = Number(exportQualityRange.value) / 100;
   exportQualityValue.textContent = `${exportQualityRange.value}%`;
   scheduleQualityPreview();
+  schedulePersistSave();
 });
 
 document.addEventListener("click", (event) => {
@@ -673,6 +1198,8 @@ imageList.addEventListener("click", (event) => {
     return;
   }
 
+  if (Date.now() < suppressImageListClickUntil) return;
+
   const item = event.target.closest(".image-item");
   if (!item) return;
 
@@ -683,6 +1210,22 @@ imageList.addEventListener("click", (event) => {
     openLightbox(image.url, image.file.name, false);
   }
 });
+
+function reorderSelectedIds(movedId, targetId, insertAfter) {
+  if (movedId === targetId) return false;
+
+  const fromIndex = selectedOrderIds.indexOf(movedId);
+  if (fromIndex === -1) return false;
+
+  const [removedId] = selectedOrderIds.splice(fromIndex, 1);
+
+  let insertIndex = selectedOrderIds.indexOf(targetId);
+  if (insertIndex === -1) insertIndex = selectedOrderIds.length;
+  if (insertAfter) insertIndex += 1;
+
+  selectedOrderIds.splice(insertIndex, 0, removedId);
+  return true;
+}
 
 imageList.addEventListener("dragstart", (event) => {
   const item = event.target.closest(".image-item");
@@ -745,27 +1288,261 @@ imageList.addEventListener("drop", (event) => {
   const targetId = Number(target.dataset.id);
   if (targetId === dragId) return;
 
-  const fromIndex = selectedOrderIds.indexOf(dragId);
-  if (fromIndex === -1) return;
-
   const isRow = getComputedStyle(imageList).flexDirection === "row";
   const rect = target.getBoundingClientRect();
   const insertAfter = isRow
     ? event.clientX > rect.left + rect.width / 2
     : event.clientY > rect.top + rect.height / 2;
 
-  const [movedId] = selectedOrderIds.splice(fromIndex, 1);
-
-  let insertIndex = selectedOrderIds.indexOf(targetId);
-  if (insertIndex === -1) insertIndex = selectedOrderIds.length;
-  if (insertAfter) insertIndex += 1;
-
-  selectedOrderIds.splice(insertIndex, 0, movedId);
+  const changed = reorderSelectedIds(dragId, targetId, insertAfter);
 
   dragId = null;
-  render();
+
+  if (changed) {
+    render();
+  }
 });
 
+// ==============================
+// 触摸端长按拖拽排序（仅缩略图条）
+// ==============================
+
+function isImageListRow() {
+  return getComputedStyle(imageList).flexDirection === "row";
+}
+
+function getTouchById(touchList, id) {
+  for (const touch of touchList) {
+    if (touch.identifier === id) return touch;
+  }
+  return null;
+}
+
+function getVisibleImageItems(excludeItem = null) {
+  return Array.from(imageList.querySelectorAll(".image-item")).filter(
+    (item) =>
+      item !== excludeItem &&
+      !item.classList.contains("touch-drag-source")
+  );
+}
+
+function updateTouchDragPosition(clientX, clientY) {
+  if (touchDrag.ghost) {
+    touchDrag.ghost.style.left = `${clientX - touchDrag.offsetX}px`;
+    touchDrag.ghost.style.top = `${clientY - touchDrag.offsetY}px`;
+  }
+
+  if (!touchDrag.placeholder) return;
+
+  const isRow = isImageListRow();
+  const pointer = isRow ? clientX : clientY;
+  const items = getVisibleImageItems(touchDrag.sourceItem);
+
+  let target = null;
+
+  for (const item of items) {
+    const rect = item.getBoundingClientRect();
+    const center = isRow
+      ? rect.left + rect.width / 2
+      : rect.top + rect.height / 2;
+
+    if (pointer < center) {
+      target = item;
+      break;
+    }
+  }
+
+  if (target) {
+    if (touchDrag.placeholder.nextElementSibling !== target) {
+      imageList.insertBefore(touchDrag.placeholder, target);
+    }
+  } else if (imageList.lastElementChild !== touchDrag.placeholder) {
+    imageList.appendChild(touchDrag.placeholder);
+  }
+}
+
+function cleanupTouchDrag() {
+  if (touchDrag.timer) {
+    clearTimeout(touchDrag.timer);
+    touchDrag.timer = null;
+  }
+
+  if (touchDrag.ghost) {
+    touchDrag.ghost.remove();
+    touchDrag.ghost = null;
+  }
+
+  if (touchDrag.placeholder) {
+    touchDrag.placeholder.remove();
+    touchDrag.placeholder = null;
+  }
+
+  if (touchDrag.sourceItem) {
+    touchDrag.sourceItem.classList.remove("touch-drag-source");
+    touchDrag.sourceItem = null;
+  }
+
+  imageList
+    .querySelectorAll(".image-item.drag-over")
+    .forEach((el) => el.classList.remove("drag-over"));
+
+  touchDrag.pendingId = null;
+  touchDrag.pendingItem = null;
+  touchDrag.touchId = null;
+  touchDrag.active = false;
+  touchDrag.dragId = null;
+}
+
+function startTouchDrag() {
+  if (!touchDrag.pendingItem || touchDrag.pendingId === null) return;
+
+  const item = touchDrag.pendingItem;
+  const rect = item.getBoundingClientRect();
+
+  touchDrag.active = true;
+  touchDrag.dragId = touchDrag.pendingId;
+  touchDrag.sourceItem = item;
+
+  suppressImageListClickUntil = Date.now() + 800;
+
+  if (navigator.vibrate) {
+    try {
+      navigator.vibrate(15);
+    } catch {
+      // 忽略不支持振动
+    }
+  }
+
+  const placeholder = document.createElement("div");
+  placeholder.className = "touch-drag-placeholder";
+  placeholder.style.width = `${rect.width}px`;
+  placeholder.style.height = `${rect.height}px`;
+
+  imageList.insertBefore(placeholder, item);
+  touchDrag.placeholder = placeholder;
+
+  item.classList.add("touch-drag-source");
+
+  const ghost = item.cloneNode(true);
+  ghost.classList.remove("touch-drag-source", "drag-over");
+  ghost.classList.add("touch-drag-ghost");
+  ghost.style.width = `${rect.width}px`;
+  ghost.style.height = `${rect.height}px`;
+  ghost.style.left = `${touchDrag.startX - touchDrag.offsetX}px`;
+  ghost.style.top = `${touchDrag.startY - touchDrag.offsetY}px`;
+
+  document.body.appendChild(ghost);
+  touchDrag.ghost = ghost;
+
+  touchDrag.pendingItem = null;
+}
+
+imageList.addEventListener(
+  "touchstart",
+  (event) => {
+    if (event.touches.length !== 1) return;
+    if (event.target.closest("button")) return;
+
+    const item = event.target.closest(".image-item");
+    if (!item) return;
+    if (getActiveImages().length < 2) return;
+
+    cleanupTouchDrag();
+
+    const touch = event.touches[0];
+    const rect = item.getBoundingClientRect();
+
+    touchDrag.pendingId = Number(item.dataset.id);
+    touchDrag.pendingItem = item;
+    touchDrag.touchId = touch.identifier;
+    touchDrag.startX = touch.clientX;
+    touchDrag.startY = touch.clientY;
+    touchDrag.offsetX = touch.clientX - rect.left;
+    touchDrag.offsetY = touch.clientY - rect.top;
+
+    touchDrag.timer = setTimeout(startTouchDrag, 350);
+  },
+  { passive: true }
+);
+
+document.addEventListener(
+  "touchmove",
+  (event) => {
+    if (touchDrag.touchId === null) return;
+
+    const touch = getTouchById(event.touches, touchDrag.touchId);
+    if (!touch) return;
+
+    if (!touchDrag.active) {
+      const moved = Math.hypot(
+        touch.clientX - touchDrag.startX,
+        touch.clientY - touchDrag.startY
+      );
+
+      if (moved > 12) {
+        cleanupTouchDrag();
+      }
+      return;
+    }
+
+    event.preventDefault();
+    updateTouchDragPosition(touch.clientX, touch.clientY);
+  },
+  { passive: false }
+);
+
+function endTouchDrag(event, cancelled = false) {
+  if (touchDrag.touchId === null) return;
+
+  const endedTouch = getTouchById(event.changedTouches, touchDrag.touchId);
+  if (!endedTouch) return;
+
+  const wasActive = touchDrag.active;
+  const dragIdValue = touchDrag.dragId;
+  const placeholder = touchDrag.placeholder;
+
+  let insertIndex = -1;
+
+  if (wasActive && placeholder) {
+    insertIndex = 0;
+
+    for (const child of imageList.children) {
+      if (child === placeholder) break;
+
+      if (
+        child.classList.contains("image-item") &&
+        !child.classList.contains("touch-drag-source")
+      ) {
+        insertIndex += 1;
+      }
+    }
+  }
+
+  cleanupTouchDrag();
+
+  if (!wasActive || cancelled || insertIndex < 0) return;
+
+  suppressImageListClickUntil = Date.now() + 350;
+
+  const fromIndex = selectedOrderIds.indexOf(dragIdValue);
+  if (fromIndex === -1) return;
+
+  selectedOrderIds.splice(fromIndex, 1);
+  selectedOrderIds.splice(insertIndex, 0, dragIdValue);
+
+  render();
+}
+
+document.addEventListener("touchend", (event) => endTouchDrag(event));
+document.addEventListener("touchcancel", (event) =>
+  endTouchDrag(event, true)
+);
+
+imageList.addEventListener("contextmenu", (event) => {
+  if (event.target.closest(".image-item")) {
+    event.preventDefault();
+  }
+});
 
 // ==============================
 // 11. 更新界面
@@ -808,6 +1585,10 @@ function clearAllImages() {
   if (lightbox.open) closeLightbox();
   if (manageDialog.open) manageDialog.close();
 
+  if (isPersistEnabled()) {
+    clearImagesDB();
+  }
+
   render();
 }
 
@@ -819,7 +1600,9 @@ function requestClearAll() {
     return;
   }
 
-  clearConfirmText.textContent = `将移除 ${images.length} 张图片，操作不可撤销。`;
+  clearConfirmText.textContent = t("clear_confirm_text_n", {
+    n: images.length,
+  });
   clearConfirmSkip.checked = false;
   clearConfirmDialog.showModal();
 }
@@ -870,13 +1653,16 @@ function renderManage() {
 
   manageCount.textContent =
     activeImages.length === images.length
-      ? `共 ${images.length} 张`
-      : `共 ${images.length} 张 · 已选 ${activeImages.length} 张`;
+      ? t("manage_count_all", { n: images.length })
+      : t("manage_count_partial", {
+          n: images.length,
+          m: activeImages.length,
+        });
 
   manageClear.disabled = images.length === 0;
 
   if (images.length === 0) {
-    manageGrid.innerHTML = '<p class="empty-message">还没有图片</p>';
+    manageGrid.innerHTML = `<p class="empty-message">${t("empty_images")}</p>`;
     return;
   }
 
@@ -993,7 +1779,7 @@ async function loadExamples() {
 
       return {
         id: nextId++,
-        file: { name: `示例 ${index + 1}` },
+        file: { name: t("sample_name", { n: index + 1 }) },
         url,
         img,
         selected: true,
@@ -1047,16 +1833,16 @@ function renderList() {
 
   imageCount.textContent =
     activeImages.length === images.length
-      ? `${images.length} 张`
-      : `${activeImages.length} / ${images.length} 张`;
+      ? t("count_n", { n: images.length })
+      : t("count_partial", { a: activeImages.length, b: images.length });
 
   if (images.length === 0) {
-    imageList.innerHTML = '<p class="empty-message">还没有图片</p>';
+    imageList.innerHTML = `<p class="empty-message">${t("empty_images")}</p>`;
     return;
   }
 
   if (activeImages.length === 0) {
-    imageList.innerHTML = '<p class="empty-message">没有选中的图片</p>';
+    imageList.innerHTML = `<p class="empty-message">${t("no_selected_images")}</p>`;
     return;
   }
 
@@ -1094,6 +1880,17 @@ function renderList() {
 
 function parseRatio(value) {
   if (value === "original") return null;
+
+  if (value === "custom") {
+    const w = Number(options.customRatioW);
+    const h = Number(options.customRatioH);
+
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+      return null;
+    }
+
+    return w / h;
+  }
 
   const [w, h] = value.split(":").map(Number);
   return w / h;
@@ -1164,8 +1961,8 @@ function computeLayout() {
     height = Math.max(0, y - gap);
   } else {
     const cols = Math.min(options.gridColumns, activeImages.length);
-    const cellW = options.cellSize;
-    const cellH = ratio ? cellW / ratio : cellW;
+    const cellW = options.cellWidth;
+    const cellH = options.cellHeight;
     const rows = Math.ceil(activeImages.length / cols);
 
     activeImages.forEach(({ img }, index) => {
@@ -1236,9 +2033,10 @@ function drawCanvas() {
     canvasEmpty.style.display = "block";
     canvasEmpty.textContent =
       images.length === 0
-        ? "添加图片后，这里会显示拼接结果。"
-        : "没有选中的图片，在管理里点选图片。";
-    previewSize.textContent = images.length === 0 ? "等待图片" : "没有选中";
+        ? t("empty_preview")
+        : t("no_selected_preview");
+    previewSize.textContent =
+      images.length === 0 ? t("waiting") : t("no_selected_size");
     exportButton.disabled = true;
     updateExportUI();
 
@@ -1256,6 +2054,7 @@ function drawCanvas() {
       hintText.hidden = true;
     }
 
+    schedulePersistSave();
     return;
   }
 
@@ -1296,12 +2095,13 @@ function drawCanvas() {
   canvas.style.display = "block";
   canvasEmpty.style.display = "none";
 
-  const scaledNote = scale < 1 ? "（已自动缩小）" : "";
+  const scaledNote = scale < 1 ? t("scaled_note") : "";
   previewSize.textContent = `${canvas.width} × ${canvas.height} px${scaledNote}`;
 
   exportButton.disabled = isExporting || getActiveImages().length === 0;
   updateExportUI();
   updatePreviewDisplay();
+  schedulePersistSave();
 }
 
 
@@ -1349,7 +2149,7 @@ exportButton.addEventListener("click", () => {
 
   isExporting = true;
   exportButton.disabled = true;
-  exportButton.textContent = "导出中…";
+  exportButton.textContent = t("exporting");
 
   let exportCanvas = canvas;
   let tempCanvas = null;
@@ -1375,7 +2175,7 @@ exportButton.addEventListener("click", () => {
       updateExportUI();
 
       if (!blob) {
-        alert("导出失败：画布尺寸过大，请减少图片数量或调小尺寸。");
+        showToast(t("export_fail"), 4000);
         return;
       }
 
@@ -1410,11 +2210,6 @@ const THEME_ICONS = {
   light: "☀️",
   dark: "🌙",
 };
-const THEME_NAMES = {
-  auto: "跟随系统",
-  light: "浅色",
-  dark: "深色",
-};
 
 function readStoredTheme() {
   try {
@@ -1446,11 +2241,15 @@ function applyTheme() {
   document.documentElement.dataset.theme = effective;
 
   themeToggle.textContent = THEME_ICONS[themeMode];
-  themeToggle.title = `主题：${THEME_NAMES[themeMode]}${
-    themeMode === "auto"
-      ? `（当前${effective === "dark" ? "深色" : "浅色"}）`
-      : ""
-  }`;
+
+  const name = t(`theme_${themeMode}`);
+  let title = t("theme_title", { name });
+
+  if (themeMode === "auto") {
+    title += t(effective === "dark" ? "theme_current_dark" : "theme_current_light");
+  }
+
+  themeToggle.title = title;
 }
 
 themeToggle.addEventListener("click", () => {
@@ -1605,34 +2404,49 @@ function getPointerCenter() {
   };
 }
 
-function openLightbox(src, title, isTemp) {
+function openLightbox(src, title, isTemp, loading = false) {
   if (lightboxState.tempUrl) {
     URL.revokeObjectURL(lightboxState.tempUrl);
     lightboxState.tempUrl = null;
   }
 
-  lightboxTitle.textContent = title || "预览";
-  lightboxImg.src = src;
+  lightboxTitle.textContent = title || t("preview_default");
 
-  if (isTemp) {
+  if (isTemp && src) {
     lightboxState.tempUrl = src;
   }
 
   lightboxState.pointers.clear();
   lightboxState.dragging = false;
 
-  lightbox.showModal();
-
-  const doReset = () => {
-    if (lightboxImg.naturalWidth) {
-      resetLightboxView(true);
-    }
-  };
-
-  if (lightboxImg.complete && lightboxImg.naturalWidth) {
-    requestAnimationFrame(doReset);
+  if (loading) {
+    lightboxState.scale = 1;
+    lightboxState.x = 0;
+    lightboxState.y = 0;
+    lightboxImg.style.transform = "";
+    lightboxImg.removeAttribute("src");
+    lightboxImg.style.visibility = "hidden";
+    lightboxLoading.hidden = false;
   } else {
-    lightboxImg.onload = () => requestAnimationFrame(doReset);
+    lightboxLoading.hidden = true;
+    lightboxImg.style.visibility = "";
+    lightboxImg.src = src;
+
+    const doReset = () => {
+      if (lightboxImg.naturalWidth) {
+        resetLightboxView(true);
+      }
+    };
+
+    if (lightboxImg.complete && lightboxImg.naturalWidth) {
+      requestAnimationFrame(doReset);
+    } else {
+      lightboxImg.onload = () => requestAnimationFrame(doReset);
+    }
+  }
+
+  if (!lightbox.open) {
+    lightbox.showModal();
   }
 }
 
@@ -1647,6 +2461,8 @@ function closeLightbox() {
   lightboxState.x = 0;
   lightboxState.y = 0;
   lightboxImg.style.transform = "";
+  lightboxLoading.hidden = true;
+  lightboxImg.style.visibility = "";
 
   if (lightboxState.tempUrl) {
     URL.revokeObjectURL(lightboxState.tempUrl);
@@ -1822,10 +2638,23 @@ canvas.addEventListener("click", () => {
 
   if (getActiveImages().length === 0) return;
 
+  openLightbox("", t("preview_title"), false, true);
+
   canvas.toBlob((blob) => {
-    if (!blob) return;
+    if (!blob) {
+      closeLightbox();
+      showToast(t("preview_fail"), 3500);
+      return;
+    }
+
     const url = URL.createObjectURL(blob);
-    openLightbox(url, "拼接结果预览", true);
+
+    if (!lightbox.open) {
+      URL.revokeObjectURL(url);
+      return;
+    }
+
+    openLightbox(url, t("preview_title"), true, false);
   }, "image/png");
 });
 
@@ -1853,7 +2682,7 @@ function setPullUI(distance, ready) {
   pullIndicator.style.transform = `translate(-50%, ${
     Math.min(distance, MAX_PULL) - 48
   }px)`;
-  pullText.textContent = ready ? "松开复位预览" : "下拉复位预览";
+  pullText.textContent = ready ? t("pull_release") : t("pull_hint");
 }
 
 function resetPullUI() {
@@ -1861,7 +2690,7 @@ function resetPullUI() {
 
   pullIndicator.classList.remove("visible", "ready");
   pullIndicator.style.transform = "";
-  pullText.textContent = "下拉复位预览";
+  pullText.textContent = t("pull_hint");
 }
 
 canvasContainer.addEventListener(
@@ -1937,7 +2766,7 @@ function endPull() {
       pullIndicator.classList.add("visible");
       pullIndicator.classList.remove("ready");
       pullIndicator.style.transform = "translate(-50%, 8px)";
-      pullText.textContent = "预览已复位";
+      pullText.textContent = t("pull_done");
     }
 
     setTimeout(resetPullUI, 450);
@@ -1949,10 +2778,376 @@ function endPull() {
 canvasContainer.addEventListener("touchend", endPull);
 canvasContainer.addEventListener("touchcancel", endPull);
 
+// ==============================
+// 持久化缓存（设置 + 图片）
+// ==============================
+
+const PERSIST_KEY = "image-stitcher-persist-enabled";
+const SETTINGS_KEY = "image-stitcher-settings";
+
+const DB_NAME = "image-stitcher-db";
+const DB_VERSION = 1;
+const STORE_NAME = "state";
+const IMAGE_STATE_KEY = "images";
+
+let persistReady = false;
+let persistSaveTimer = null;
+
+function isPersistEnabled() {
+  try {
+    return localStorage.getItem(PERSIST_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function setPersistEnabled(enabled) {
+  try {
+    localStorage.setItem(PERSIST_KEY, String(enabled));
+  } catch {
+    // 忽略
+  }
+
+  if (persistEnabledInput) {
+    persistEnabledInput.checked = enabled;
+  }
+
+  if (enabled) {
+    if (persistReady) schedulePersistSave();
+  } else {
+    if (persistSaveTimer) {
+      clearTimeout(persistSaveTimer);
+      persistSaveTimer = null;
+    }
+
+    try {
+      localStorage.removeItem(SETTINGS_KEY);
+    } catch {
+      // 忽略
+    }
+
+    clearImagesDB();
+  }
+}
+
+if (persistEnabledInput) {
+  persistEnabledInput.addEventListener("change", () => {
+    setPersistEnabled(persistEnabledInput.checked);
+  });
+}
+
+function openImageDB() {
+  return new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) {
+      reject(new Error("IndexedDB not supported"));
+      return;
+    }
+
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function saveImagesToDB(items, order) {
+  try {
+    const db = await openImageDB();
+
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).put(
+        { items, selectedOrderIds: order },
+        IMAGE_STATE_KEY
+      );
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+
+    db.close();
+  } catch {
+    // 隐私模式 / 配额不足时静默降级
+  }
+}
+
+async function loadImagesFromDB() {
+  try {
+    const db = await openImageDB();
+
+    const record = await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const request = tx.objectStore(STORE_NAME).get(IMAGE_STATE_KEY);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+
+    db.close();
+    return record;
+  } catch {
+    return null;
+  }
+}
+
+async function clearImagesDB() {
+  try {
+    const db = await openImageDB();
+
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).delete(IMAGE_STATE_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+
+    db.close();
+  } catch {
+    // 忽略
+  }
+}
+
+function serializePersistableImages() {
+  const realImages = images.filter((image) => !image.isExample);
+
+  const items = realImages
+    .filter((image) => image.file && typeof image.file === "object")
+    .map((image) => ({
+      id: image.id,
+      name: image.file.name || "image",
+      file: image.file,
+      selected: image.selected !== false,
+    }));
+
+  const validIds = new Set(items.map((item) => item.id));
+  const order = selectedOrderIds.filter((id) => validIds.has(id));
+
+  return { items, selectedOrderIds: order };
+}
+
+function saveSettingsNow() {
+  if (!isPersistEnabled()) return;
+
+  try {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({ options, mode })
+    );
+  } catch {
+    // 忽略
+  }
+}
+
+function saveImagesNow() {
+  if (!isPersistEnabled()) return;
+
+  const payload = serializePersistableImages();
+
+  if (payload.items.length === 0) {
+    clearImagesDB();
+    return;
+  }
+
+  saveImagesToDB(payload.items, payload.selectedOrderIds);
+}
+
+function persistSaveNow() {
+  saveSettingsNow();
+  saveImagesNow();
+}
+
+function schedulePersistSave() {
+  if (!persistReady || !isPersistEnabled()) return;
+
+  if (persistSaveTimer) {
+    clearTimeout(persistSaveTimer);
+  }
+
+  persistSaveTimer = setTimeout(() => {
+    persistSaveTimer = null;
+    persistSaveNow();
+  }, 350);
+}
+
+function sanitizeOptions(input) {
+  const next = {};
+
+  if (Number.isFinite(input.gap)) {
+    next.gap = Math.min(80, Math.max(0, input.gap));
+  }
+  if (Number.isFinite(input.baseSize)) {
+    next.baseSize = Math.min(4000, Math.max(100, input.baseSize));
+  }
+  if (Number.isFinite(input.cellWidth)) {
+    next.cellWidth = Math.min(2000, Math.max(80, input.cellWidth));
+  }
+  if (Number.isFinite(input.cellHeight)) {
+    next.cellHeight = Math.min(2000, Math.max(80, input.cellHeight));
+  }
+  if (Number.isFinite(input.gridColumns)) {
+    next.gridColumns = Math.min(10, Math.max(1, Math.round(input.gridColumns)));
+  }
+  if (
+    ["original", "1:1", "4:3", "3:4", "16:9", "9:16", "custom"].includes(
+      input.ratio
+    )
+  ) {
+    next.ratio = input.ratio;
+  }
+
+  if (Number.isFinite(input.customRatioW)) {
+    next.customRatioW = Math.min(100, Math.max(0.1, input.customRatioW));
+  }
+
+  if (Number.isFinite(input.customRatioH)) {
+    next.customRatioH = Math.min(100, Math.max(0.1, input.customRatioH));
+  }
+  if (["contain", "stretch", "cover"].includes(input.fit)) {
+    next.fit = input.fit;
+  }
+  if (typeof input.bgColor === "string" && /^#[0-9a-fA-F]{6}$/.test(input.bgColor)) {
+    next.bgColor = input.bgColor;
+  }
+  if (Number.isFinite(input.bgAlpha)) {
+    next.bgAlpha = Math.min(1, Math.max(0, input.bgAlpha));
+  }
+  if (Number.isFinite(input.imgAlpha)) {
+    next.imgAlpha = Math.min(1, Math.max(0, input.imgAlpha));
+  }
+  if (["png", "jpeg", "webp"].includes(input.exportFormat)) {
+    next.exportFormat = input.exportFormat;
+  }
+  if (Number.isFinite(input.exportQuality)) {
+    next.exportQuality = Math.min(1, Math.max(0.5, input.exportQuality));
+  }
+
+  return next;
+}
+
+async function restorePersistedState() {
+  let settingsRestored = false;
+
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+
+    if (raw) {
+      const data = JSON.parse(raw);
+
+      if (data && data.options) {
+        Object.assign(options, sanitizeOptions(data.options));
+        settingsRestored = true;
+      }
+
+      if (data && ["horizontal", "vertical", "grid"].includes(data.mode)) {
+        mode = data.mode;
+        settingsRestored = true;
+      }
+
+      if (settingsRestored) {
+        syncSettingsUI();
+
+        layoutButtons.forEach((item) => {
+          item.classList.toggle("active", item.dataset.mode === mode);
+        });
+      }
+    }
+  } catch {
+    // 忽略
+  }
+
+  const record = await loadImagesFromDB();
+
+  if (!record) {
+    return { restoredImages: false, hadRecord: false, settingsRestored };
+  }
+
+  const items = Array.isArray(record.items) ? record.items : [];
+  const restored = [];
+
+  for (const item of items) {
+    if (!item || !item.file) continue;
+
+    let url = null;
+
+    try {
+      url = URL.createObjectURL(item.file);
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+
+      restored.push({
+        id: Number.isFinite(item.id) ? item.id : nextId++,
+        file: item.file,
+        url,
+        img,
+        selected: item.selected !== false,
+      });
+    } catch {
+      if (url) URL.revokeObjectURL(url);
+    }
+  }
+
+  if (restored.length === 0) {
+    return { restoredImages: false, hadRecord: true, settingsRestored };
+  }
+
+  images = restored;
+
+  const validIds = new Set(restored.map((image) => image.id));
+  const savedOrder = Array.isArray(record.selectedOrderIds)
+    ? record.selectedOrderIds
+    : [];
+
+  const order = savedOrder.filter((id) => validIds.has(id));
+
+  restored.forEach((image) => {
+    if (!order.includes(image.id)) order.push(image.id);
+  });
+
+  selectedOrderIds = order;
+  nextId = Math.max(nextId, ...restored.map((image) => image.id + 1));
+
+  return { restoredImages: true, hadRecord: true, settingsRestored };
+}
+
+async function initPersist() {
+  const enabled = isPersistEnabled();
+
+  if (persistEnabledInput) {
+    persistEnabledInput.checked = enabled;
+  }
+
+  if (!enabled) {
+    persistReady = true;
+    loadExamples();
+    return;
+  }
+
+  const result = await restorePersistedState();
+  persistReady = true;
+
+  if (result.restoredImages) {
+    render();
+  } else if (result.hadRecord) {
+    render();
+  } else {
+    if (result.settingsRestored) render();
+    loadExamples();
+  }
+}
+
+applyLanguage();
+
 syncSettingsUI();
 render();
 
-loadExamples();
+initPersist();
 
 if (window.location.protocol === "file:") {
   const offlineDownloadLink = document.querySelector("#offline-download-link");
