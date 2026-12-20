@@ -57,6 +57,7 @@ npm run preview
 
 ## Project Structure
 
+```text
 .
 ├── css/
 │   └── style.css
@@ -77,6 +78,8 @@ npm run preview
 ├── .gitignore
 ├── README.md
 └── LICENSE
+
+```
 
 ## License
 

@@ -18,6 +18,8 @@
   --accent-hover: #5145bd;
   --accent-soft: #e8e5ff;
   --accent-text: #5145bd;
+  /* 选中/焦点环：浅色沿用强调色，深色用白色保证对比度 */
+  --selection-ring: #6558d3;
   --shadow: #00000008;
   --checker-a: #ececf3;
   --checker-b: #ffffff;
@@ -46,6 +48,7 @@
   --accent-hover: #8f83f0;
   --accent-soft: #2e2a52;
   --accent-text: #b0a6ff;
+  --selection-ring: #ffffff;
   --shadow: #00000040;
   --checker-a: #232634;
   --checker-b: #1a1c26;
@@ -137,8 +140,23 @@ button {
   border-radius: 8px;
   padding: 10px 16px;
   font-size: 14px;
-  transition: 0.15s;
+  /* 只过渡颜色类属性，避免 outline 被淡入淡出导致焦点框闪烁 */
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
   color: var(--text);
+}
+
+/* 键盘焦点：主题自适应色，稳定不闪烁 */
+button:focus-visible {
+  outline: 2px solid var(--selection-ring);
+  outline-offset: 2px;
+}
+
+/* 非 button 控件（下载链接、滑块、复选框）同样用主题自适应焦点色 */
+.download-link:focus-visible,
+input[type="range"]:focus-visible,
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--selection-ring);
+  outline-offset: 2px;
 }
 
 button:disabled {
@@ -223,13 +241,20 @@ button:disabled {
   cursor: grab;
 }
 
+/* 键盘焦点：深色下用白色轮廓，避免默认黑框看不清 */
+.image-item:focus-visible,
+.picker-item:focus-visible {
+  outline: 2px solid var(--selection-ring);
+  outline-offset: 2px;
+}
+
 .image-item.dragging {
   opacity: 0.45;
 }
 
 .image-item.drag-over {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px #6558d322;
+  border-color: var(--selection-ring);
+  box-shadow: 0 0 0 2px var(--selection-ring);
 }
 
 .image-item img {
@@ -272,6 +297,12 @@ button:disabled {
   place-items: center;
   opacity: 0;
   transition: opacity 0.15s;
+}
+
+/* 删除叉叉：键盘聚焦时用白色轮廓，覆盖默认黑框 */
+.thumb-delete:focus-visible {
+  outline: 2px solid var(--selection-ring);
+  outline-offset: 2px;
 }
 
 .image-item:hover .thumb-delete,
@@ -408,7 +439,7 @@ button:disabled {
 .layout-button.active {
   background: var(--accent-soft);
   color: var(--accent-text);
-  outline: 1px solid var(--accent);
+  outline: 1px solid var(--selection-ring);
 }
 
 .setting {
@@ -456,6 +487,14 @@ button:disabled {
   border-radius: 7px;
   background: var(--panel);
   cursor: pointer;
+}
+
+/* 键盘聚焦时边框变色：浅色紫、深色白 */
+.setting input[type="number"]:focus-visible,
+.setting select:focus-visible,
+.setting input[type="color"]:focus-visible {
+  outline: none;
+  border-color: var(--selection-ring);
 }
 
 .setting input[type="range"] {
@@ -779,7 +818,7 @@ footer {
 }
 
 .picker-item.selected {
-  border-color: var(--accent);
+  border-color: var(--selection-ring);
 }
 
 .selection-number {
@@ -1031,7 +1070,7 @@ footer {
   overflow: hidden;
   background: var(--thumb-bg);
   cursor: pointer;
-  transition: opacity 0.15s, border-color 0.15s;
+  transition: opacity 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
 
 .manage-item img {
@@ -1041,8 +1080,21 @@ footer {
   display: block;
 }
 
+/* 只有选中项显示紫边 */
 .manage-item.selected {
   border-color: var(--accent);
+}
+
+/* 去掉浏览器默认黑框；选中项本身已有紫边，焦点不再叠加，
+   避免选中框和焦点框打架 */
+.manage-item:focus-visible {
+  outline: none;
+}
+
+/* 未选中项键盘聚焦时给一圈外框；选中项不叠加 */
+.manage-item.unselected:focus-visible {
+  opacity: 0.75;
+  box-shadow: 0 0 0 2px var(--selection-ring);
 }
 
 .manage-item.unselected {
@@ -1101,6 +1153,17 @@ footer {
 
 .danger-button:hover:not(:disabled) {
   filter: brightness(0.92);
+}
+
+/* 清空按钮：红字，键盘聚焦时显示红框 */
+#manage-clear {
+  background: transparent;
+  color: var(--danger);
+}
+
+#clear-all-button:focus-visible,
+#manage-clear:focus-visible {
+  outline-color: var(--danger);
 }
 
 /* 确认弹窗 */
@@ -1315,7 +1378,7 @@ body[data-export-format="png"] .export-quality-setting {
 .export-format-option.active {
   background: var(--accent-soft);
   color: var(--accent-text);
-  outline: 1px solid var(--accent);
+  outline: 1px solid var(--selection-ring);
 }
 
 .export-format-option:disabled {
@@ -1626,7 +1689,7 @@ body[data-export-format="png"] .export-quality-setting {
 
 @media (max-width: 900px) {
   .top-actions {
-    position: absolute;
+    position: fixed;
     top: 8px;
     right: 10px;
     gap: 6px;

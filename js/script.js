@@ -188,6 +188,7 @@ const I18N = {
     theme_current_light: "（当前浅色）",
 
     sample_name: "示例 {n}",
+    delete: "删除",
   },
   en: {
     title: "Image Stitcher",
@@ -302,6 +303,7 @@ const I18N = {
     theme_current_light: " (currently light)",
 
     sample_name: "Sample {n}",
+    delete: "Delete",
   },
 };
 
@@ -359,6 +361,10 @@ function applyLanguage() {
 
   if (pickerDialog.open) renderPicker();
   if (manageDialog.open) renderManage();
+
+  if (options.exportFormat !== "png" && getActiveImages().length > 0) {
+    scheduleQualityPreview();
+  }
 }
 
 if (langToggle) {
@@ -437,12 +443,29 @@ const options = {
   exportQuality: 0.92,
 };
 
+// 数值范围集中定义：输入事件与缓存恢复共用，避免两处上下限漂移。
+// 与 index.html 中控件 min/max 保持一致（bgAlpha/imgAlpha 内部存 0~1）。
+const LIMITS = {
+  gap: [0, 80],
+  baseSize: [100, 4000],
+  cellWidth: [80, 2000],
+  cellHeight: [80, 2000],
+  gridColumns: [1, 10],
+  customRatio: [0.1, 100],
+  alpha: [0, 1],
+  exportQuality: [0.5, 1],
+};
+
+function clamp(value, [min, max]) {
+  return Math.min(max, Math.max(min, value));
+}
+
 // Canvas 安全上限
 const MAX_CANVAS_SIDE = 16384;
 const MAX_CANVAS_AREA = 64_000_000;
 
 // ==============================
-// 0. Toast 通知
+// Toast 通知
 // ==============================
 
 let toastTimer = null;
@@ -476,7 +499,7 @@ if (toastEl) {
 }
 
 // ==============================
-// 1. 打开系统文件选择器
+// 打开系统文件选择器
 // ==============================
 
 uploadButton.addEventListener("click", () => {
@@ -485,7 +508,7 @@ uploadButton.addEventListener("click", () => {
 
 
 // ==============================
-// 2. 读取图片并打开网页选择器
+// 读取图片并打开网页选择器
 // ==============================
 
 fileInput.addEventListener("change", async (event) => {
@@ -547,7 +570,7 @@ fileInput.addEventListener("change", async (event) => {
 
 
 // ==============================
-// 3. 绘制网页图片选择器
+// 绘制网页图片选择器
 // ==============================
 
 function renderPicker() {
@@ -593,7 +616,7 @@ function renderPicker() {
 
 
 // ==============================
-// 4. 点击图片：选择或取消选择
+// 点击图片：选择或取消选择
 // ==============================
 
 pickerGrid.addEventListener("click", (event) => {
@@ -627,7 +650,7 @@ pickerGrid.addEventListener("click", (event) => {
 
 
 // ==============================
-// 5. 全选和清空
+// 全选和清空
 // ==============================
 
 selectAllButton.addEventListener("click", () => {
@@ -644,7 +667,7 @@ pickerClearButton.addEventListener("click", () => {
 
 
 // ==============================
-// 6. 取消选择和清理临时图片
+// 取消选择和清理临时图片
 // ==============================
 
 function closePicker() {
@@ -671,7 +694,7 @@ pickerDialog.addEventListener("cancel", (event) => {
 
 
 // ==============================
-// 7. 确认选择，正式导入图片
+// 确认选择，正式导入图片
 // ==============================
 
 pickerConfirm.addEventListener("click", () => {
@@ -711,7 +734,7 @@ pickerConfirm.addEventListener("click", () => {
 
 
 // ==============================
-// 8. 布局切换
+// 布局切换
 // ==============================
 
 layoutButtons.forEach((button) => {
@@ -798,7 +821,7 @@ function updateRatioOptions() {
 }
 
 // ==============================
-// 9. 设置控件
+// 设置控件
 // ==============================
 
 function syncSettingsUI() {
@@ -835,7 +858,7 @@ function syncSettingsUI() {
 gapRange.addEventListener("input", () => {
   options.gap = Number(gapRange.value) || 0;
   gapValue.textContent = `${options.gap} px`;
-  drawCanvas();
+  scheduleDraw();
 });
 
 baseSizeInput.addEventListener("input", () => {
@@ -844,8 +867,8 @@ baseSizeInput.addEventListener("input", () => {
   const value = Number(baseSizeInput.value);
   if (!Number.isFinite(value)) return;
 
-  options.baseSize = Math.min(4000, Math.max(100, value));
-  drawCanvas();
+  options.baseSize = clamp(value, LIMITS.baseSize);
+  scheduleDraw();
 });
 
 baseSizeInput.addEventListener("change", () => {
@@ -858,8 +881,8 @@ cellWidthInput.addEventListener("input", () => {
   const value = Number(cellWidthInput.value);
   if (!Number.isFinite(value)) return;
 
-  options.cellWidth = Math.min(2000, Math.max(80, value));
-  drawCanvas();
+  options.cellWidth = clamp(value, LIMITS.cellWidth);
+  scheduleDraw();
 });
 
 cellWidthInput.addEventListener("change", () => {
@@ -872,8 +895,8 @@ cellHeightInput.addEventListener("input", () => {
   const value = Number(cellHeightInput.value);
   if (!Number.isFinite(value)) return;
 
-  options.cellHeight = Math.min(2000, Math.max(80, value));
-  drawCanvas();
+  options.cellHeight = clamp(value, LIMITS.cellHeight);
+  scheduleDraw();
 });
 
 cellHeightInput.addEventListener("change", () => {
@@ -886,8 +909,8 @@ gridColumnsInput.addEventListener("input", () => {
   const value = Number(gridColumnsInput.value);
   if (!Number.isFinite(value)) return;
 
-  options.gridColumns = Math.min(10, Math.max(1, Math.round(value)));
-  drawCanvas();
+  options.gridColumns = clamp(Math.round(value), LIMITS.gridColumns);
+  scheduleDraw();
 });
 
 gridColumnsInput.addEventListener("change", () => {
@@ -900,9 +923,9 @@ function updateGridCellHeightFromRatio() {
   const ratio = parseRatio(options.ratio);
   if (!ratio) return;
 
-  options.cellHeight = Math.min(
-    2000,
-    Math.max(80, Math.round(options.cellWidth / ratio))
+  options.cellHeight = clamp(
+    Math.round(options.cellWidth / ratio),
+    LIMITS.cellHeight
   );
 
   if (cellHeightInput) {
@@ -930,9 +953,9 @@ if (customRatioWInput) {
     const value = Number(customRatioWInput.value);
     if (!Number.isFinite(value)) return;
 
-    options.customRatioW = Math.min(100, Math.max(0.1, value));
+    options.customRatioW = clamp(value, LIMITS.customRatio);
     updateGridCellHeightFromRatio();
-    drawCanvas();
+    scheduleDraw();
     schedulePersistSave();
   });
 
@@ -948,9 +971,9 @@ if (customRatioHInput) {
     const value = Number(customRatioHInput.value);
     if (!Number.isFinite(value)) return;
 
-    options.customRatioH = Math.min(100, Math.max(0.1, value));
+    options.customRatioH = clamp(value, LIMITS.customRatio);
     updateGridCellHeightFromRatio();
-    drawCanvas();
+    scheduleDraw();
     schedulePersistSave();
   });
 
@@ -961,7 +984,7 @@ if (customRatioHInput) {
 
 bgColorInput.addEventListener("input", () => {
   options.bgColor = bgColorInput.value;
-  drawCanvas();
+  scheduleDraw();
 });
 
 let qualityPreviewUrl = null;
@@ -987,26 +1010,31 @@ function clearQualityPreview() {
   }
 }
 
-function buildExportSource(format) {
+// 质量预览只需要小图，编码成本与主画布尺寸无关
+const PREVIEW_MAX_SIDE = 1280;
+
+function buildQualityPreviewSource(format) {
   const mimeMap = {
     png: "image/png",
     jpeg: "image/jpeg",
     webp: "image/webp",
   };
   const mime = mimeMap[format] || "image/png";
-
-  if (format !== "jpeg") {
-    return { source: canvas, mime };
-  }
+  const scale = Math.min(
+    1,
+    PREVIEW_MAX_SIDE / Math.max(canvas.width, canvas.height)
+  );
 
   const temp = document.createElement("canvas");
-  temp.width = canvas.width;
-  temp.height = canvas.height;
+  temp.width = Math.max(1, Math.round(canvas.width * scale));
+  temp.height = Math.max(1, Math.round(canvas.height * scale));
 
   const tctx = temp.getContext("2d");
-  tctx.fillStyle = options.bgColor || "#ffffff";
-  tctx.fillRect(0, 0, temp.width, temp.height);
-  tctx.drawImage(canvas, 0, 0);
+  if (format === "jpeg") {
+    tctx.fillStyle = options.bgColor || "#ffffff";
+    tctx.fillRect(0, 0, temp.width, temp.height);
+  }
+  tctx.drawImage(canvas, 0, 0, temp.width, temp.height);
 
   return { source: temp, mime };
 }
@@ -1025,7 +1053,7 @@ function renderQualityPreview() {
   }
 
   const seq = ++qualityPreviewSeq;
-  const { source, mime } = buildExportSource(format);
+  const { source, mime } = buildQualityPreviewSource(format);
 
   source.toBlob(
     (blob) => {
@@ -1070,11 +1098,18 @@ function scheduleQualityPreview() {
   }, 250);
 }
 
+const mimeSupportCache = new Map();
+
 function canExportMime(mime) {
+  if (mimeSupportCache.has(mime)) return mimeSupportCache.get(mime);
+
   const testCanvas = document.createElement("canvas");
   testCanvas.width = 1;
   testCanvas.height = 1;
-  return testCanvas.toDataURL(mime).startsWith(`data:${mime}`);
+  const supported = testCanvas.toDataURL(mime).startsWith(`data:${mime}`);
+
+  mimeSupportCache.set(mime, supported);
+  return supported;
 }
 
 function setupExportFormatSupport() {
@@ -1161,18 +1196,18 @@ document.addEventListener("keydown", (event) => {
 bgAlphaRange.addEventListener("input", () => {
   options.bgAlpha = 1 - Number(bgAlphaRange.value) / 100;
   bgAlphaValue.textContent = `${bgAlphaRange.value}%`;
-  drawCanvas();
+  scheduleDraw();
 });
 
 imgAlphaRange.addEventListener("input", () => {
   options.imgAlpha = 1 - Number(imgAlphaRange.value) / 100;
   imgAlphaValue.textContent = `${imgAlphaRange.value}%`;
-  drawCanvas();
+  scheduleDraw();
 });
 
 
 // ==============================
-// 10. 图片条：删除、拖拽排序
+// 图片条：删除、拖拽排序
 // ==============================
 
 imageList.addEventListener("click", (event) => {
@@ -1207,7 +1242,7 @@ imageList.addEventListener("click", (event) => {
   const image = images.find((img) => img.id === id);
 
   if (image) {
-    openLightbox(image.url, image.file.name, false);
+    openLightbox(image.url, getImageName(image), false);
   }
 });
 
@@ -1226,6 +1261,53 @@ function reorderSelectedIds(movedId, targetId, insertAfter) {
   selectedOrderIds.splice(insertIndex, 0, removedId);
   return true;
 }
+
+// 键盘排序：Alt + 方向键把当前项在选中序列里前后移动一位。
+// 缩略图条与管理弹窗共用，命中方向键即拦截浏览器前进/后退。
+function handleReorderKey(event, container, itemSelector) {
+  if (!event.altKey) return;
+
+  const isRow = getComputedStyle(container).flexDirection === "row";
+  const prevKey = isRow ? "ArrowLeft" : "ArrowUp";
+  const nextKey = isRow ? "ArrowRight" : "ArrowDown";
+
+  if (event.key !== prevKey && event.key !== nextKey) return;
+
+  const item = event.target.closest(itemSelector);
+  if (!item || event.target !== item) return;
+
+  // Alt+←/→ 是浏览器前进/后退：只要焦点在图片项上就拦截，
+  // 即使已在边界、无法移动，也不能让它触发导航
+  event.preventDefault();
+
+  const id = Number(item.dataset.id);
+  const index = selectedOrderIds.indexOf(id);
+  const direction = event.key === nextKey ? 1 : -1;
+  const targetIndex = index + direction;
+
+  if (index === -1 || targetIndex < 0 || targetIndex >= selectedOrderIds.length) {
+    return;
+  }
+
+  const targetId = selectedOrderIds[targetIndex];
+  if (reorderSelectedIds(id, targetId, direction > 0)) {
+    render();
+    // render 会重建节点，把焦点还给同一张图
+    if (container === imageList) {
+      const entry = listItemCache.get(id);
+      if (entry) entry.item.focus();
+    } else {
+      const node = manageGrid.querySelector(
+        `.manage-item[data-id="${id}"]`
+      );
+      if (node) node.focus();
+    }
+  }
+}
+
+imageList.addEventListener("keydown", (event) =>
+  handleReorderKey(event, imageList, ".image-item")
+);
 
 imageList.addEventListener("dragstart", (event) => {
   const item = event.target.closest(".image-item");
@@ -1545,10 +1627,6 @@ imageList.addEventListener("contextmenu", (event) => {
 });
 
 // ==============================
-// 11. 更新界面
-// ==============================
-
-// ==============================
 // 管理弹窗与清空
 // ==============================
 
@@ -1673,8 +1751,12 @@ function renderManage() {
     const item = document.createElement("div");
     item.className = "manage-item";
     item.dataset.id = image.id;
-    item.title = image.file.name;
+    const displayName = getImageName(image);
+    item.title = displayName;
+    item.setAttribute("role", "button");
+    item.tabIndex = 0;
     item.setAttribute("aria-pressed", String(selected));
+    item.setAttribute("aria-label", displayName);
 
     if (selected) {
       item.classList.add("selected");
@@ -1684,7 +1766,7 @@ function renderManage() {
 
     const thumbnail = document.createElement("img");
     thumbnail.src = image.url;
-    thumbnail.alt = image.file.name;
+    thumbnail.alt = displayName;
     item.appendChild(thumbnail);
 
     if (selected) {
@@ -1698,12 +1780,30 @@ function renderManage() {
     deleteButton.type = "button";
     deleteButton.className = "thumb-delete";
     deleteButton.dataset.action = "delete";
-    deleteButton.title = "删除";
+    deleteButton.title = t("delete");
     deleteButton.textContent = "✕";
     item.appendChild(deleteButton);
 
     manageGrid.appendChild(item);
   });
+}
+
+function toggleManageSelection(id) {
+  const imageIndex = images.findIndex((img) => img.id === id);
+  if (imageIndex === -1) return;
+
+  const image = images[imageIndex];
+  const position = selectedOrderIds.indexOf(id);
+
+  if (position !== -1) {
+    selectedOrderIds.splice(position, 1);
+    image.selected = false;
+  } else {
+    selectedOrderIds.push(id);
+    image.selected = true;
+  }
+
+  render();
 }
 
 manageGrid.addEventListener("click", (event) => {
@@ -1730,23 +1830,24 @@ manageGrid.addEventListener("click", (event) => {
   const item = event.target.closest(".manage-item");
   if (!item) return;
 
-  const id = Number(item.dataset.id);
-  const imageIndex = images.findIndex((img) => img.id === id);
-  if (imageIndex === -1) return;
-
-  const image = images[imageIndex];
-  const position = selectedOrderIds.indexOf(id);
-
-  if (position !== -1) {
-    selectedOrderIds.splice(position, 1);
-    image.selected = false;
-  } else {
-    selectedOrderIds.push(id);
-    image.selected = true;
-  }
-
-  render();
+  toggleManageSelection(Number(item.dataset.id));
 });
+
+manageGrid.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+
+  const item = event.target.closest(".manage-item");
+  // 焦点在删除按钮上时交给按钮自身处理
+  if (!item || event.target !== item) return;
+
+  event.preventDefault();
+  toggleManageSelection(Number(item.dataset.id));
+});
+
+// 管理窗口同样支持 Alt + 方向键排序
+manageGrid.addEventListener("keydown", (event) =>
+  handleReorderKey(event, manageGrid, ".manage-item")
+);
 
 
 function render() {
@@ -1779,7 +1880,9 @@ async function loadExamples() {
 
       return {
         id: nextId++,
-        file: { name: t("sample_name", { n: index + 1 }) },
+        // 名字按语言实时生成，切换语言后 tooltip / 预览标题跟着变
+        file: { name: "" },
+        sampleIndex: index + 1,
         url,
         img,
         selected: true,
@@ -1820,15 +1923,72 @@ function removeExampleImages() {
   selectedOrderIds = selectedOrderIds.filter((id) => !exampleIds.has(id));
 }
 
+// 显示名：示例图按当前语言实时生成，真实图片用文件名
+function getImageName(image) {
+  return image.isExample
+    ? t("sample_name", { n: image.sampleIndex })
+    : image.file.name;
+}
+
+// id -> image 惰性索引。所有修改 images 的位置（push / splice / 重新赋值）
+// 都会改变引用或长度，据此判断失效即可，无需在各修改点手动同步。
+let imageIndex = null;
+let imageIndexSource = null;
+let imageIndexLength = -1;
+
+function getImageIndex() {
+  if (
+    imageIndex === null ||
+    imageIndexSource !== images ||
+    imageIndexLength !== images.length
+  ) {
+    imageIndex = new Map(images.map((image) => [image.id, image]));
+    imageIndexSource = images;
+    imageIndexLength = images.length;
+  }
+  return imageIndex;
+}
+
 function getActiveImages() {
-  return selectedOrderIds
-    .map((id) => images.find((image) => image.id === id))
-    .filter(Boolean);
+  const index = getImageIndex();
+  const result = [];
+  for (const id of selectedOrderIds) {
+    const image = index.get(id);
+    if (image) result.push(image);
+  }
+  return result;
+}
+
+// id -> { item, badge }，按 id 复用节点，避免每次 render 重建整条缩略图
+const listItemCache = new Map();
+
+function createListItem(image) {
+  const item = document.createElement("div");
+  item.className = "image-item";
+  item.dataset.id = image.id;
+  item.draggable = true;
+  item.tabIndex = 0;
+  item.title = getImageName(image);
+
+  const indexBadge = document.createElement("span");
+  indexBadge.className = "image-index";
+
+  const thumbnail = document.createElement("img");
+  thumbnail.src = image.url;
+  thumbnail.alt = getImageName(image);
+
+  const deleteButton = document.createElement("button");
+  deleteButton.type = "button";
+  deleteButton.className = "thumb-delete";
+  deleteButton.dataset.action = "delete";
+  deleteButton.title = t("delete");
+  deleteButton.textContent = "✕";
+
+  item.append(indexBadge, thumbnail, deleteButton);
+  return { item, badge: indexBadge, thumbnail, deleteButton };
 }
 
 function renderList() {
-  imageList.innerHTML = "";
-
   const activeImages = getActiveImages();
 
   imageCount.textContent =
@@ -1836,63 +1996,83 @@ function renderList() {
       ? t("count_n", { n: images.length })
       : t("count_partial", { a: activeImages.length, b: images.length });
 
-  if (images.length === 0) {
-    imageList.innerHTML = `<p class="empty-message">${t("empty_images")}</p>`;
+  if (images.length === 0 || activeImages.length === 0) {
+    imageList.innerHTML = `<p class="empty-message">${t(
+      images.length === 0 ? "empty_images" : "no_selected_images"
+    )}</p>`;
+    listItemCache.clear();
     return;
   }
 
-  if (activeImages.length === 0) {
-    imageList.innerHTML = `<p class="empty-message">${t("no_selected_images")}</p>`;
-    return;
+  const emptyMsg = imageList.querySelector(".empty-message");
+  if (emptyMsg) emptyMsg.remove();
+
+  const activeIds = new Set(activeImages.map((image) => image.id));
+
+  for (const [id, entry] of listItemCache) {
+    if (!activeIds.has(id)) {
+      entry.item.remove();
+      listItemCache.delete(id);
+    }
   }
+
+  const domItems = Array.from(imageList.children);
+  const orderUnchanged =
+    domItems.length === activeImages.length &&
+    domItems.every(
+      (el, i) => Number(el.dataset.id) === activeImages[i].id
+    );
 
   activeImages.forEach((image, index) => {
-    const item = document.createElement("div");
-    item.className = "image-item";
-    item.dataset.id = image.id;
-    item.draggable = true;
-    item.title = image.file.name;
+    let entry = listItemCache.get(image.id);
 
-    const indexBadge = document.createElement("span");
-    indexBadge.className = "image-index";
-    indexBadge.textContent = index + 1;
+    if (!entry) {
+      entry = createListItem(image);
+      listItemCache.set(image.id, entry);
+    }
 
-    const thumbnail = document.createElement("img");
-    thumbnail.src = image.url;
-    thumbnail.alt = image.file.name;
+    entry.badge.textContent = index + 1;
 
-    const deleteButton = document.createElement("button");
-    deleteButton.type = "button";
-    deleteButton.className = "thumb-delete";
-    deleteButton.dataset.action = "delete";
-    deleteButton.title = "删除";
-    deleteButton.textContent = "✕";
+    // 复用节点也要刷新语言相关文案（切换语言时走这里）
+    const name = getImageName(image);
+    if (entry.item.title !== name) {
+      entry.item.title = name;
+      entry.thumbnail.alt = name;
+    }
+    entry.deleteButton.title = t("delete");
 
-    item.append(indexBadge, thumbnail, deleteButton);
-    imageList.appendChild(item);
+    // 拖拽可能残留这些状态，复用节点时清掉
+    entry.item.classList.remove("dragging", "drag-over", "touch-drag-source");
+
+    // 顺序已正确时无需移动 DOM；否则靠追加把节点依次排到末尾
+    if (!orderUnchanged && imageList.lastElementChild !== entry.item) {
+      imageList.appendChild(entry.item);
+    }
   });
 }
 
 
 // ==============================
-// 12. Canvas 图片拼接
+// Canvas 图片拼接
 // ==============================
 
 function parseRatio(value) {
   if (value === "original") return null;
 
+  let w, h;
+
   if (value === "custom") {
-    const w = Number(options.customRatioW);
-    const h = Number(options.customRatioH);
-
-    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
-      return null;
-    }
-
-    return w / h;
+    w = Number(options.customRatioW);
+    h = Number(options.customRatioH);
+  } else {
+    [w, h] = value.split(":").map(Number);
   }
 
-  const [w, h] = value.split(":").map(Number);
+  // 非法比例返回 null（原比例），避免 Infinity / NaN 污染画布尺寸
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+    return null;
+  }
+
   return w / h;
 }
 
@@ -2021,7 +2201,32 @@ function drawImageFit(img, x, y, w, h, fit) {
   ctx.drawImage(img, dx, dy, dw, dh);
 }
 
+// 高频滑块输入用 rAF 合并重绘；导出 / 灯箱等读取画布前先 flush，
+// 保证拿到的是最新画布内容。
+let drawFrame = null;
+
+function scheduleDraw() {
+  if (drawFrame !== null) return;
+  drawFrame = requestAnimationFrame(() => {
+    drawFrame = null;
+    drawCanvas();
+  });
+}
+
+function flushDraw() {
+  if (drawFrame === null) return;
+  cancelAnimationFrame(drawFrame);
+  drawFrame = null;
+  drawCanvas();
+}
+
 function drawCanvas() {
+  // 同步绘制时取消挂起的 rAF，避免同一帧重复重绘
+  if (drawFrame !== null) {
+    cancelAnimationFrame(drawFrame);
+    drawFrame = null;
+  }
+
   clearQualityPreview();
 
   const activeImages = getActiveImages();
@@ -2072,8 +2277,12 @@ function drawCanvas() {
     scale = Math.min(scale, Math.sqrt(MAX_CANVAS_AREA / area));
   }
 
-  canvas.width = Math.max(1, Math.ceil(layout.width * scale));
-  canvas.height = Math.max(1, Math.ceil(layout.height * scale));
+  const targetWidth = Math.max(1, Math.ceil(layout.width * scale));
+  const targetHeight = Math.max(1, Math.ceil(layout.height * scale));
+
+  // 赋值即清空画布，尺寸没变时跳过
+  if (canvas.width !== targetWidth) canvas.width = targetWidth;
+  if (canvas.height !== targetHeight) canvas.height = targetHeight;
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -2098,7 +2307,7 @@ function drawCanvas() {
   const scaledNote = scale < 1 ? t("scaled_note") : "";
   previewSize.textContent = `${canvas.width} × ${canvas.height} px${scaledNote}`;
 
-  exportButton.disabled = isExporting || getActiveImages().length === 0;
+  exportButton.disabled = isExporting || activeImages.length === 0;
   updateExportUI();
   updatePreviewDisplay();
   schedulePersistSave();
@@ -2106,7 +2315,7 @@ function drawCanvas() {
 
 
 // ==============================
-// 13. 导出 PNG, JPEG 等格式
+// 导出 PNG, JPEG 等格式
 // ==============================
 
 function createUniqueFilename(format = "png") {
@@ -2137,6 +2346,8 @@ exportButton.addEventListener("click", () => {
   toggleExportMenu(false);
 
   if (isExporting) return;
+
+  flushDraw();
 
   const format = options.exportFormat;
   const mimeMap = {
@@ -2197,7 +2408,7 @@ exportButton.addEventListener("click", () => {
 
 
 // ==============================
-// 14. 主题（跟随系统 / 浅色 / 深色）
+// 主题（跟随系统 / 浅色 / 深色）
 // ==============================
 
 const themeToggle = document.querySelector("#theme-toggle");
@@ -2267,7 +2478,7 @@ applyTheme();
 
 
 // ==============================
-// 15. 预览显示尺寸（极端比例最小 1/2）
+// 预览显示尺寸（极端比例最小 1/2）
 // ==============================
 
 const canvasContainer = canvas.parentElement;
@@ -2339,7 +2550,7 @@ if (typeof ResizeObserver !== "undefined") {
 
 
 // ==============================
-// 16. 灯箱（主预览 / 单张缩略图）
+// 灯箱（主预览 / 单张缩略图）
 // ==============================
 
 const lightbox = document.querySelector("#lightbox");
@@ -2638,6 +2849,8 @@ canvas.addEventListener("click", () => {
 
   if (getActiveImages().length === 0) return;
 
+  flushDraw();
+
   openLightbox("", t("preview_title"), false, true);
 
   canvas.toBlob((blob) => {
@@ -2659,7 +2872,7 @@ canvas.addEventListener("click", () => {
 });
 
 // ==============================
-// 17. 下拉复位预览（触摸）
+// 下拉复位预览（触摸）
 // ==============================
 
 let suppressCanvasClick = false;
@@ -2979,19 +3192,19 @@ function sanitizeOptions(input) {
   const next = {};
 
   if (Number.isFinite(input.gap)) {
-    next.gap = Math.min(80, Math.max(0, input.gap));
+    next.gap = clamp(input.gap, LIMITS.gap);
   }
   if (Number.isFinite(input.baseSize)) {
-    next.baseSize = Math.min(4000, Math.max(100, input.baseSize));
+    next.baseSize = clamp(input.baseSize, LIMITS.baseSize);
   }
   if (Number.isFinite(input.cellWidth)) {
-    next.cellWidth = Math.min(2000, Math.max(80, input.cellWidth));
+    next.cellWidth = clamp(input.cellWidth, LIMITS.cellWidth);
   }
   if (Number.isFinite(input.cellHeight)) {
-    next.cellHeight = Math.min(2000, Math.max(80, input.cellHeight));
+    next.cellHeight = clamp(input.cellHeight, LIMITS.cellHeight);
   }
   if (Number.isFinite(input.gridColumns)) {
-    next.gridColumns = Math.min(10, Math.max(1, Math.round(input.gridColumns)));
+    next.gridColumns = clamp(Math.round(input.gridColumns), LIMITS.gridColumns);
   }
   if (
     ["original", "1:1", "4:3", "3:4", "16:9", "9:16", "custom"].includes(
@@ -3002,11 +3215,11 @@ function sanitizeOptions(input) {
   }
 
   if (Number.isFinite(input.customRatioW)) {
-    next.customRatioW = Math.min(100, Math.max(0.1, input.customRatioW));
+    next.customRatioW = clamp(input.customRatioW, LIMITS.customRatio);
   }
 
   if (Number.isFinite(input.customRatioH)) {
-    next.customRatioH = Math.min(100, Math.max(0.1, input.customRatioH));
+    next.customRatioH = clamp(input.customRatioH, LIMITS.customRatio);
   }
   if (["contain", "stretch", "cover"].includes(input.fit)) {
     next.fit = input.fit;
@@ -3015,16 +3228,16 @@ function sanitizeOptions(input) {
     next.bgColor = input.bgColor;
   }
   if (Number.isFinite(input.bgAlpha)) {
-    next.bgAlpha = Math.min(1, Math.max(0, input.bgAlpha));
+    next.bgAlpha = clamp(input.bgAlpha, LIMITS.alpha);
   }
   if (Number.isFinite(input.imgAlpha)) {
-    next.imgAlpha = Math.min(1, Math.max(0, input.imgAlpha));
+    next.imgAlpha = clamp(input.imgAlpha, LIMITS.alpha);
   }
   if (["png", "jpeg", "webp"].includes(input.exportFormat)) {
     next.exportFormat = input.exportFormat;
   }
   if (Number.isFinite(input.exportQuality)) {
-    next.exportQuality = Math.min(1, Math.max(0.5, input.exportQuality));
+    next.exportQuality = clamp(input.exportQuality, LIMITS.exportQuality);
   }
 
   return next;
@@ -3104,10 +3317,13 @@ async function restorePersistedState() {
     ? record.selectedOrderIds
     : [];
 
-  const order = savedOrder.filter((id) => validIds.has(id));
+  const imageById = new Map(restored.map((image) => [image.id, image]));
+  const order = savedOrder.filter((id) => imageById.get(id)?.selected);
 
   restored.forEach((image) => {
-    if (!order.includes(image.id)) order.push(image.id);
+    if (image.selected && !order.includes(image.id)) {
+      order.push(image.id);
+    }
   });
 
   selectedOrderIds = order;
